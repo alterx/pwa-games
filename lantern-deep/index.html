@@ -1044,7 +1044,8 @@ function nodeLook(n, real) {
   }
   return ["?", "#888", "", ""];
 }
-const rowY = r => 26 + (r - 1) * ROWH;
+// Each biome gets a header band so its label never overlaps the first row of rooms.
+const rowY = r => 40 + (r - 1) * ROWH + Math.floor((r - 1) / 5) * 16;
 
 function renderMap() {
   const reach = reachable(), H = rowY(ROWS) + 34;
@@ -1068,7 +1069,7 @@ function renderMap() {
   }
   let labels = "";
   for (let r = 1; r <= ROWS; r++) labels += `<span class="rowlbl ${r === S.row ? "now" : ""}" style="top:${rowY(r)}px">${r}</span>`;
-  BIOMES.forEach((b, i) => { labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 25}px;color:${b.col}"><span>${b.name}</span></div>`; });
+  BIOMES.forEach((b, i) => { labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 36}px;color:${b.col}"><span>${b.name}</span></div>`; });
   const nb = BIOMES[biomeOf(Math.min(ROWS, S.row + 1))];
   $("stage").className = "stage";
   $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? "Jump: pick a room two floors down" : S.pos ? "Pick the next room" : "Pick your first room"}</span><span>next: ${stepCost()} oil</span></div>
