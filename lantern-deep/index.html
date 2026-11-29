@@ -113,6 +113,7 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .node.cur { background: var(--flame); color: var(--soot) !important; opacity: 1; border-color: var(--flame); }
 .node.boss { width: 46px; height: 46px; font-size: 1.5rem; border: 3px double var(--blood); }
 .node.elite { border-color: var(--flame); }
+.node.key::before { content: "key"; position: absolute; top: -9px; left: -9px; font-family: var(--f-glyph); font-size: .56rem; font-weight: 800; color: var(--soot); background: var(--flame); padding: 0 3px; letter-spacing: 0; }
 .node kbd { position: absolute; bottom: -9px; right: -9px; font-size: .62rem; }
 @keyframes blink { 50% { border-color: var(--ink); } }
 .rowlbl { position: absolute; left: -30px; width: 22px; text-align: right; font-family: var(--f-glyph); font-size: .65rem; color: var(--line); transform: translateY(-50%); }
@@ -141,6 +142,7 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .foe .sts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .passive { font-size: .74rem; color: var(--frost); }
 .passive.omen { color: var(--flame); margin-top: -4px; }
+.wildnote { color: var(--flame) !important; }
 .passive.omen b { font-weight: 600; }
 .fbody { margin: 0; font-size: .85rem; max-width: 60ch; }
 .cmds { display: flex; flex-direction: column; border-top: 1px dotted var(--line); }
@@ -604,7 +606,7 @@ function mapFair(nodes) {
   }
   return true;
 }
-function genMap(seed, bossKey, eventPool, areas = [0, 1, 2], omens = []) {
+function genMap(seed, bossKey, eventPool, areas = [0, 1, 2], omens = [], wild = false) {
   const g = mulberry(seed ^ 0x51ED27), gi = n => Math.floor(g() * n), gp = a => a[gi(a.length)];
   const nodes = {};
   const get = (r, l) => { const id = `${r}-${l}`; return nodes[id] || (nodes[id] = { id, row: r, lane: l, next: [] }); };
@@ -649,6 +651,17 @@ function genMap(seed, bossKey, eventPool, areas = [0, 1, 2], omens = []) {
   }
   if (mapFair(nodes)) break;
   }
+  if (wild) {   // a sealed reliquary deep down, and its key somewhere on a route that leads to it
+    const lockable = Object.values(nodes).filter(n => n.row >= 9 && n.row <= 13 && ["monster", "event", "trap", "chest", "shrine"].includes(n.type)).sort((a, b) => a.id < b.id ? -1 : 1);
+    if (lockable.length) {
+      const L = gp(lockable);
+      FIELDS.forEach(f => delete L[f]); L.type = "locked";
+      const leadsTo = new Set([L.id]);
+      for (const n of Object.values(nodes).sort((a, b) => b.row - a.row)) if (n.next.some(id => leadsTo.has(id))) leadsTo.add(n.id);
+      const keyable = Object.values(nodes).filter(n => n.row >= 2 && n.row <= 7 && leadsTo.has(n.id) && n.type !== "elite").sort((a, b) => a.id < b.id ? -1 : 1);
+      if (keyable.length) gp(keyable).ironKey = true; else { L.type = "chest"; L.gold = 20; L.item = null; }
+    }
+  }
   const rows = Array.from({ length: ROWS + 1 }, () => []);
   Object.values(nodes).forEach(n => rows[n.row].push(n.id));
   rows.forEach(r => r.sort((a, b) => nodes[a].lane - nodes[b].lane));
@@ -661,7 +674,7 @@ function genMap(seed, bossKey, eventPool, areas = [0, 1, 2], omens = []) {
 function newRun(heroKey, opts = {}) {
   const daily = opts.daily || null;
   const seed = daily ? hashStr("lantern-deep:" + daily) : opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
-  const h = HEROES[heroKey], asc = daily ? 0 : (opts.asc || 0), perks = !daily;
+  const h = HEROES[heroKey], asc = daily || opts.wild ? 0 : (opts.asc || 0), perks = !daily;
   S = {
     v: 3, seed, rs: (seed ^ 0x9E3779B9) >>> 0, daily, hero: heroKey, asc, seeded: opts.seed != null && !daily,
     hp: h.hp, maxHp: h.hp, atk: h.atk, def: h.def, oil: h.oil, maxOil: h.oil, gold: 0, poison: 0,
@@ -687,14 +700,20 @@ function newRun(heroKey, opts = {}) {
   if (om("shortwick")) { S.maxOil = Math.max(4, S.maxOil - 3); S.oil = S.maxOil; }
   S.items = S.items.slice(0, cap());
   const evPool = Object.keys(EVENTS).filter(k => packOpen(EVENTS[k].pack));
-  S.map = genMap(seed, S.boss, evPool, S.areas, S.omens);
+  S.map = genMap(seed, S.boss, evPool, S.areas, S.omens, S.wild);
   if (heroKey === "penitent") { for (let i = 0; i < 2; i++) { const p = relicPool(); if (p.length) gainRelic(pick(p), true); } }
   say(`<b>${S.dname}</b>. ${daily ? `Daily descent for ${daily}. Everyone gets this same dungeon today.` : "The stairs go down into the dark. Choose your first room."}`);
   say(`Omen${S.omens.length > 1 ? "s" : ""}: ${S.omens.map(k => `<b>${OMENS[k].name}</b>. ${OMENS[k].txt}`).join(" ")}`);
   meta.runs++; saveMeta(); save();
 }
-const seedCode = n => (n >>> 0).toString(36).toUpperCase().padStart(7, "0");
-const parseSeed = t => { const c = String(t || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, ""); if (!c || c.length > 7) return null; const n = parseInt(c, 36); return Number.isFinite(n) && n <= 0xFFFFFFFF ? n >>> 0 : null; };
+const seedCode = (n, wild) => (wild ? "W" : "") + (n >>> 0).toString(36).toUpperCase().padStart(7, "0");
+// Plain seeds are up to 7 characters; Wild Deep seeds are "W" plus exactly 7.
+const parseSeed = t => {
+  let c = String(t || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, ""), wild = false;
+  if (c.length === 8 && c[0] === "W") { wild = true; c = c.slice(1); }
+  if (!c || c.length > 7) return null;
+  const n = parseInt(c, 36); return Number.isFinite(n) && n <= 0xFFFFFFFF ? { seed: n >>> 0, wild } : null;
+};
 function save() { if (S && S.phase !== "over") store.set(RUN, S); }
 const say = h => { S.msgs.push(h); if (S.msgs.length > 4) S.msgs.shift(); };
 function relicPool() { return Object.keys(RELICS).filter(r => !S.relics.includes(r) && packOpen(RELICS[r].pack)); }
@@ -742,6 +761,7 @@ function chooseNode(id) {
   if (has("ledger")) addGold(1);
   if (om("dark") && n.hide && !n.visited) parts.push(`Behind the shut door: <span class="gold">+${addGold(4)} gold</span>.`);
   S.pos = id; S.row = n.row; n.visited = true; S.trail.push(id);
+  if (n.ironKey) { n.ironKey = false; S.keys = (S.keys || 0) + 1; parts.push("<b>You find an old iron key.</b>"); fx("gold"); }
   S.path += nodeLook(n, true)[0][0];
   n.hide = false;
   fx("step");
@@ -765,6 +785,7 @@ function enterRoom(n, msg) {
     case "fire": S.room = { type: "fire" }; say(`Someone left embers burning. ${msg}`); break;
     case "shrine": S.room = { type: "shrine" }; say(`An old shrine hums quietly. ${msg}`); break;
     case "shop": S.room = { type: "shop", stock: makeStock() }; say(`A peddler nods from the shadows. ${msg}`); break;
+    case "locked": S.room = { type: "locked", gold: 22 + rnd(10) }; say(`${S.keys ? "An iron door. Your key fits the lock." : "An iron door, sealed tight. You have no key."} ${msg}`); break;
   }
   if (S.phase === "room") { save(); render(); }
 }
@@ -1067,6 +1088,12 @@ function roomAction(a, arg) {
     if (r.item) { if (S.items.length < cap()) { S.items.push(r.item); extra = `, and a ${ITEMS[r.item].name.toLowerCase()}`; } else extra = `. No room for the ${ITEMS[r.item].name.toLowerCase()}`; }
     say(`Inside: <span class="gold">${g} gold</span>${extra}.`); return leaveRoom();
   }
+  if (r.type === "locked" && a === "open") {
+    if (!S.keys) return;
+    S.keys--; const g = addGold(goldMul(r.gold)); let extra = "";
+    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); extra = `, a ${ITEMS[it].name.toLowerCase()}`; }
+    say(`The reliquary opens: <span class="gold">${g} gold</span>${extra}, and an old relic on the altar.`); return offerRelics(3);
+  }
   if (r.type === "vault" && a === "open") { const g = addGold(goldMul(r.gold)); say(`You fill your pockets: <span class="gold">${g} gold</span>. Something else glints in the water.`); return offerRelics(3); }
   if (r.type === "fire") {
     if (a === "rest") say(`You rest by the fire: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. The poison sweats out.`);
@@ -1148,18 +1175,21 @@ function eventAction(id) {
 
 function finish(won) {
   S.phase = "over"; S.won = won;
-  const mult = 1 + 0.1 * S.asc;
+  const mult = (1 + 0.1 * S.asc) * (S.wild ? 1.3 : 1);
   S.score = Math.round((S.row * 10 + S.gold + S.kills * 2 + (won ? 100 : 0)) * mult);
-  const embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * mult * (om("tide") ? 1.3 : 1));
+  const embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * (1 + 0.1 * S.asc) * (S.wild ? 1.25 : 1) * (om("tide") ? 1.3 : 1));
   meta.embers += embers;
   meta.bestScore = Math.max(meta.bestScore, S.score);
+  if (S.wild) meta.wildBest = Math.max(meta.wildBest || 0, S.score);
   const notes = [];
   if (won) {
     meta.wins++;
-    if (!S.daily && S.asc === meta.ascMax && meta.ascMax < 10) { meta.ascMax++; notes.push(`Ascension ${meta.ascMax} unlocked: ${ASC[meta.ascMax]}`); }
+    if (S.wild) meta.wildWins = (meta.wildWins || 0) + 1;
+    if (!meta.wildOpen && !S.wild) { meta.wildOpen = 1; notes.push("Wild Deep is open: traits on every monster, two omens, and a sealed reliquary."); }
+    if (!S.daily && !S.wild && S.asc === meta.ascMax && meta.ascMax < 10) { meta.ascMax++; notes.push(`Ascension ${meta.ascMax} unlocked: ${ASC[meta.ascMax]}`); }
   }
   if (S.daily && !meta.daily[S.daily]) meta.daily[S.daily] = { score: S.score, row: S.row, won, hero: S.hero };
-  meta.history.unshift({ d: today(), hero: S.hero, asc: S.asc, row: S.row, won, score: S.score, daily: S.daily, relics: S.relics.slice(), killer: won ? "" : S.killer, boss: S.boss });
+  meta.history.unshift({ d: today(), hero: S.hero, asc: S.asc, wild: !!S.wild, row: S.row, won, score: S.score, daily: S.daily, relics: S.relics.slice(), killer: won ? "" : S.killer, boss: S.boss });
   meta.history = meta.history.slice(0, 20);
   saveMeta(); store.del(RUN);
   fx(won ? "win" : "die");
@@ -1190,6 +1220,7 @@ function nodeLook(n, real) {
     case "trap": return ["^", "#e0493c", TRAPS[n.trap].name, "A trap: take damage for gold, or pay oil to go round."];
     case "chest": return ["$", "#ffad42", "Chest", "Gold, maybe an item."];
     case "vault": return ["%", "#ffad42", "Flooded Vault", "Gold and a relic."];
+    case "locked": return ["≡", "#ffad42", "Sealed Reliquary", "Needs a key. Gold, an item and a relic."];
     case "event": return ["?", "#c3a8f0", EVENTS[n.ev].name, "A choice."];
     case "fire": return ["¤", "#ff8a3d", "Campfire", "Rest or refuel."];
     case "shrine": return ["_", "#8cc6dc", "Shrine", "Trade health or oil for power."];
@@ -1217,7 +1248,7 @@ function renderMap() {
   for (const n of nodesArr) {
     const [g, col] = nodeLook(n);
     const ri = order.indexOf(n.id);
-    const cls = ["node", n.type === "boss" ? "boss" : "", n.type === "elite" && !(n.hide && !has("eye")) ? "elite" : "", ri >= 0 ? "reach" : "", n.visited ? "visited" : "", n.id === cur ? "cur" : ""].join(" ");
+    const cls = ["node", n.ironKey ? "key" : "", n.type === "boss" ? "boss" : "", n.type === "elite" && !(n.hide && !has("eye")) ? "elite" : "", ri >= 0 ? "reach" : "", n.visited ? "visited" : "", n.id === cur ? "cur" : ""].join(" ");
     html += `<button class="${cls}" data-node="${n.id}" style="left:${x(n)}%;top:${rowY(n.row)}px;color:${col}" ${ri >= 0 ? `data-k="${ri + 1}"` : ""} aria-label="${nodeLook(n)[2]}">${n.id === cur ? "@" : g}${ri >= 0 && ri < 9 ? `<kbd>${ri + 1}</kbd>` : ""}</button>`;
   }
   let labels = "";
@@ -1282,6 +1313,9 @@ function renderRoom() {
   } else if (r.type === "chest") {
     [g, col, name, body] = ["$", "#ffad42", "Chest", "Old iron, no lock. It looks like an ordinary chest."];
     acts = cmd("open", "Open it", "take what's inside", { hot: true });
+  } else if (r.type === "locked") {
+    [g, col, name, body] = ["≡", "#ffad42", "Sealed Reliquary", S.keys ? "Your iron key turns in the lock. Gold, an item and a relic wait inside." : "The door is iron and the lock is old. Somewhere above, there was a key."];
+    acts = cmd("open", "Use the key", "gold, an item, a relic", { hot: true, off: !S.keys }) + cmd("leave", "Move on", "back to the map");
   } else if (r.type === "vault") {
     [g, col, name, body] = ["%", "#ffad42", "Flooded Vault", "Coins under black water, and something older beneath them."];
     acts = cmd("open", "Wade in", "gold and a relic", { hot: true });
@@ -1311,7 +1345,7 @@ function render() {
   if (!S) return;
   keyN = 0;
   const b = BIOMES[areaOf(Math.max(1, S.row))];
-  $("where").innerHTML = S.row ? `floor <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `${S.dname || "the stairs"}${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
+  $("where").innerHTML = S.row ? `floor <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.wild ? " · wild" : ""}${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `${S.dname || "the stairs"}${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
   $("hpCells").innerHTML = cells(S.hp, S.maxHp);
   $("hpTxt").textContent = `${Math.max(0, S.hp)}/${S.maxHp}`;
   $("oilCells").innerHTML = cells(S.oil, S.maxOil);
@@ -1328,7 +1362,7 @@ function render() {
     return `<button data-tip="item:${id}"><span class="pg" style="color:${ITEMS[id].col}">${ITEMS[id].g}</span>${ITEMS[id].name}</button>`;
   }).join("");
   const relics = S.relics.map(r => `<button data-tip="relic:${r}"><span class="pg" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span>${RELICS[r].name}</button>`).join("");
-  $("pack").innerHTML = `${cap() ? `<span class="k">Pack</span>${items}` : ""}${relics ? `<span class="k">Relics</span>${relics}` : ""}<span class="k">Skill</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>`;
+  $("pack").innerHTML = `${cap() ? `<span class="k">Pack</span>${items}` : ""}${relics ? `<span class="k">Relics</span>${relics}` : ""}<span class="k">Skill</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>${S.keys ? `<span class="k">Key</span><span class="gold">iron key${S.keys > 1 ? ` ×${S.keys}` : ""}</span>` : ""}`;
   if (S.phase === "relic") screen = "relic";
   renderOverlay();
   flushFx();
@@ -1376,6 +1410,7 @@ function titleHTML() {
       ${saved ? ui("t-resume", `Resume`, `${HEROES[saved.hero].name}, floor ${saved.row || 1}${saved.daily ? ", daily" : ""}`, { hot: true }) : ""}
       ${ui("t-new", "New descent", "choose a hero", { hot: !saved })}
       ${ui("t-daily", `Daily descent · ${d}`, done ? `done: ${done.score} pts. Replay for practice` : `${dh.name}, same dungeon for everyone`)}
+      ${ui("t-wild", "Wild descent", wildOpen() ? `traits everywhere, two omens, a sealed reliquary${meta.wildBest ? ` · best ${meta.wildBest}` : ""}` : "opens after your first win", { off: !wildOpen() })}
       ${ui("t-seed", "Play a seed", "replay a friend's dungeon")}
       ${ui("t-unlocks", "Unlocks", `<span class="gold">${meta.embers} embers</span>`)}
       ${ui("t-codex", "Codex", "bestiary, relics, past runs")}
@@ -1427,7 +1462,8 @@ function backupHTML() {
     <textarea class="bk" id="bkIn" placeholder="Paste a backup code here" aria-label="Paste a backup code"></textarea>
     <div class="cmds">${cmd("t-import", "Import save", "replaces progress here")}</div>`;
 }
-let pendingSeed = null, seedMsg = "";
+let pendingSeed = null, pendingWild = false, seedMsg = "";
+const wildOpen = () => !!(meta.wildOpen || meta.wins > 0);
 function seedHTML() {
   return `<div class="sec">Play a seed <span><button data-go="title">← back</button></span></div>
     <h2>Same dungeon, your hero</h2>
@@ -1441,10 +1477,11 @@ function heroesHTML() {
     const h = HEROES[k], ok = heroOk(k), n = K(), u = UNLOCKS.find(x => x.id === h.unlock);
     return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}><span class="g" style="color:${h.col}">@</span><span><b>${n}. ${h.name}</b><div class="d">${h.txt} Skill: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} embers`}</span></button>`;
   }).join("");
-  const asc = meta.ascMax ? `<div class="sec">Ascension <span>harder runs, more embers</span></div>
+  const asc = meta.ascMax && !pendingWild ? `<div class="sec">Ascension <span>harder runs, more embers</span></div>
     <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="Lower ascension">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="Raise ascension">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? `+${pendingAsc * 10}% score and embers` : "normal"}</span></div>
     ${pendingAsc ? `<ol class="asc">${ASC.slice(1, pendingAsc + 1).map(a => `<li>${a}</li>`).join("")}</ol>` : ""}` : "";
-  return `<div class="sec">${pendingSeed != null ? `Seed ${seedCode(pendingSeed)}` : "New descent"} <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${asc}<div>${list}</div>`;
+  const wildNote = pendingWild ? `<p class="wildnote">Wild Deep: every monster may carry a trait, two omens bend the dungeon, and a sealed reliquary waits for whoever finds its key. Scores ×1.3, embers ×1.25.</p>` : "";
+  return `<div class="sec">${pendingSeed != null ? `Seed ${seedCode(pendingSeed, pendingWild)}` : pendingWild ? "Wild descent" : "New descent"} <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${wildNote}${asc}<div>${list}</div>`;
 }
 function unlocksHTML() {
   const cats = ["Heroes", "Relics", "Rooms", "Perks"];
@@ -1471,7 +1508,7 @@ function codexHTML() {
       ? `<div><span class="g" style="color:${r.style ? "#c3a8f0" : "#ffad42"}">=</span><span>${r.name}<small>${r.txt}</small></span></div>`
       : `<div class="unseen"><span class="g">=</span><span>unknown<small>${r.pack && !owned(r.pack) ? "locked" : "not yet found"}</small></span></div>`).join("")}</div>`;
   } else {
-    body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.daily ? " · daily" : ""}<small>${h.won ? `beat ${MONSTERS[h.boss].name}` : `fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`} · ${h.relics.length} relics · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>No runs yet. Your last twenty will show here.</p>`;
+    body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.wild ? " · wild" : ""}${h.daily ? " · daily" : ""}<small>${h.won ? `beat ${MONSTERS[h.boss].name}` : `fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`} · ${h.relics.length} relics · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>No runs yet. Your last twenty will show here.</p>`;
   }
   return `<div class="sec">Codex <span><button data-go="title">← back</button></span></div><div class="tabs">${tabs.map(([k, n]) => `<button class="${codexTab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>${body}`;
 }
@@ -1479,11 +1516,11 @@ function relicHTML() {
   return `<div class="sec">Spoils</div><h2>Take one relic</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">changes how you play</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
 }
 function shareText() {
-  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ` · seed ${seedCode(S.seed)}`}${S.dname ? `\n${S.dname}${(S.omens || []).length ? ` (${S.omens.map(k => OMENS[k].name).join(", ")})` : ""}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
+  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ` · ${S.wild ? "wild · " : ""}seed ${seedCode(S.seed, S.wild)}`}${S.dname ? `\n${S.dname}${(S.omens || []).length ? ` (${S.omens.map(k => OMENS[k].name).join(", ")})` : ""}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
 }
 function overHTML() {
   const o = lastOver || { embers: 0, notes: [] };
-  return `<div class="sec">${S.won ? "The deep is quiet" : `Fell on floor ${S.row}`}<span>${S.daily ? "daily " + S.daily : ""}</span></div>
+  return `<div class="sec">${S.won ? "The deep is quiet" : `Fell on floor ${S.row}`}<span>${S.daily ? "daily " + S.daily : S.wild ? "wild deep" : ""}</span></div>
     <h2>${S.won ? `You beat ${MONSTERS[S.boss].name}` : `Your lantern goes out`}</h2>
     ${S.dname ? `<p>${S.dname}${(S.omens || []).length ? ` · ${S.omens.map(k => OMENS[k].name).join(", ")}` : ""}</p>` : ""}
     ${S.won ? "" : `<p>Killed by <b>${S.killer || "the dark"}</b>.</p>`}
@@ -1493,7 +1530,7 @@ function overHTML() {
       <span>Gold</span><span>${S.gold}</span>
       <span>Relics</span><span>${S.relics.length}</span>
       <span>Score</span><span>${S.score}${S.asc ? ` (asc ${S.asc})` : ""}</span>
-      <span>Seed</span><span><b>${seedCode(S.seed)}</b></span>
+      <span>Seed</span><span><b>${seedCode(S.seed, S.wild)}</b></span>
       <span>Embers earned</span><span class="gold">+${o.embers}</span>
     </div>
     ${o.notes.map(n => `<p class="unlocked-note">${n}</p>`).join("")}
@@ -1523,20 +1560,26 @@ function handle(b) {
   if (ds.tip) { const [kind, id] = ds.tip.split(":"); const d = kind === "item" ? ITEMS[id] : RELICS[id]; $("tip").textContent = `${d.name}: ${d.txt}`; return; }
   if (ds.go) {
     if (ds.go === "share") return shareResult();
-    if (ds.go === "again") { screen = S && S.daily ? "title" : "heroes"; pendingAsc = Math.min(pendingAsc, meta.ascMax); return renderOverlay(); }
+    if (ds.go === "again") { pendingWild = !!(S && S.wild); pendingSeed = null; screen = S && S.daily ? "title" : "heroes"; pendingAsc = Math.min(pendingAsc, meta.ascMax); return renderOverlay(); }
     screen = ds.go; return renderOverlay();
   }
   if (ds.tab) { codexTab = ds.tab; return renderOverlay(); }
   if (ds.asc) { pendingAsc = clamp(pendingAsc + +ds.asc, 0, meta.ascMax); return renderOverlay(); }
   if (ds.buy) { const u = UNLOCKS.find(x => x.id === ds.buy); if (u && !owned(u.id) && meta.embers >= u.cost && (!u.req || owned(u.req))) { meta.embers -= u.cost; meta.unl[u.id] = 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
-  if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingAsc, seed: pendingSeed }); pendingSeed = null; screen = "none"; return render(); }
+  if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingWild ? 0 : pendingAsc, seed: pendingSeed, wild: pendingWild }); pendingSeed = null; screen = "none"; return render(); }
   if (ds.relic) { screen = "none"; return pickRelic(ds.relic); }
   if (ds.act && ds.act.startsWith("t-")) {
     const a = ds.act.slice(2);
     if (a === "resume") { S = store.get(RUN, null); screen = "none"; return render(); }
-    if (a === "new") { pendingSeed = null; screen = "heroes"; return renderOverlay(); }
+    if (a === "new") { pendingSeed = null; pendingWild = false; screen = "heroes"; return renderOverlay(); }
+    if (a === "wild") { if (!wildOpen()) return; pendingSeed = null; pendingWild = true; screen = "heroes"; return renderOverlay(); }
     if (a === "seed") { seedMsg = ""; screen = "seed"; renderOverlay(); const i = $("seedIn"); if (i) i.focus(); return; }
-    if (a === "seedgo") { const n = parseSeed($("seedIn") && $("seedIn").value); if (n == null) { seedMsg = "Seeds are up to 7 letters and numbers."; return renderOverlay(); } pendingSeed = n; screen = "heroes"; return renderOverlay(); }
+    if (a === "seedgo") {
+      const r = parseSeed($("seedIn") && $("seedIn").value);
+      if (!r) { seedMsg = "Seeds are up to 7 letters and numbers, or W plus 7 for Wild Deep."; return renderOverlay(); }
+      if (r.wild && !wildOpen()) { seedMsg = "That's a Wild Deep seed. Wild Deep opens after your first win."; return renderOverlay(); }
+      pendingSeed = r.seed; pendingWild = r.wild; screen = "heroes"; return renderOverlay();
+    }
     if (a === "daily") return startDaily();
     if (a === "unlocks" || a === "codex") { screen = a; return renderOverlay(); }
     if (a === "backup") { screen = "backup"; bkOut = ""; bkMsg = ""; return renderOverlay(); }
