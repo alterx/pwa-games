@@ -151,6 +151,12 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 .shop-item .owned { font-size: 0.75rem; color: var(--moss); }
 .how { font-size: 0.85rem; color: var(--mute); line-height: 1.5; display: flex; flex-direction: column; gap: 6px; padding-left: 18px; margin: 0; }
 .seeds { font-family: var(--f-mono); color: var(--amber); }
+.backup { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed #2d5a4f; padding-top: 14px; }
+.btn.small { padding: 7px 14px; font-size: 0.88rem; }
+.code { width: 100%; min-height: 120px; resize: vertical; background: var(--glass); color: var(--lichen); border: 1px solid #2d5a4f; border-radius: var(--r); padding: 10px; font-family: var(--f-mono); font-size: 0.75rem; line-height: 1.4; word-break: break-all; user-select: text; -webkit-user-select: text; }
+.code:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.note { font-size: 0.85rem; color: var(--mute); min-height: 1.3em; }
+.note.ok { color: var(--moss); } .note.bad { color: var(--rust); }
 .summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-family: var(--f-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .summary span:nth-child(odd) { color: var(--mute); font-family: var(--f-body); }
 
@@ -547,7 +553,92 @@ function showTitle() {
     <span class="eyebrow">Seed bank · <span class="seeds">${meta.seeds} seeds</span> · best ${meta.best} pts · ${meta.wins}/${meta.runs} jars kept</span>
     <div class="shop">${shop}</div>
     <p>Earn seeds from every run. Unlocked species show up as card choices between seasons.</p>
+    <div class="backup">
+      <span class="eyebrow">Save backup</span>
+      <p>Move your seed bank and jar to another phone or browser.</p>
+      <div class="btn-row"><button class="btn small" id="exportBtn">Export save</button><button class="btn small" id="importBtn">Import save</button></div>
+    </div>
   `);
+}
+
+// ---------- Save backup ----------
+const SAVE_PREFIX = "terrarium-cards.";
+function saveKeys() {
+  const keys = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(SAVE_PREFIX)) keys.push(k); } } catch (e) {}
+  return keys.sort();
+}
+// UTF-8 safe base64.
+function toB64(str) { const b = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); }
+function fromB64(b64) { const bin = atob(b64.replace(/\s+/g, "")); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new TextDecoder("utf-8", { fatal: true }).decode(b); }
+function exportCode() {
+  const data = {};
+  saveKeys().forEach(k => { try { data[k] = localStorage.getItem(k); } catch (e) {} });
+  return toB64(JSON.stringify({ game: "terrarium-cards", v: 1, at: new Date().toISOString(), data }));
+}
+async function showExport() {
+  const code = exportCode();
+  openOverlay(`
+    <span class="eyebrow">Save backup</span>
+    <h2>Export save</h2>
+    <p>This code holds your seed bank, unlocked species and any jar in progress. Keep it somewhere safe, then use <b>Import save</b> on the other device.</p>
+    <p class="note" id="exportNote" role="status"></p>
+    <textarea class="code" id="exportCode" readonly aria-label="Save code" hidden></textarea>
+    <div class="btn-row"><button class="btn small" id="copyCode" hidden>Copy code</button><button class="btn primary" id="toTitle">Back to the seed bank</button></div>
+  `);
+  const note = $("exportNote"), box = $("exportCode");
+  box.value = code;
+  const say = (msg, cls) => { note.textContent = msg; note.className = "note " + (cls || ""); };
+  const reveal = () => { box.hidden = false; $("copyCode").hidden = !(navigator.clipboard && navigator.clipboard.writeText); box.focus(); box.select(); };
+  if (navigator.share) {
+    try { await navigator.share({ title: "Terrarium Cards save", text: code }); say("Save shared. You can also copy the code below.", "ok"); reveal(); return; }
+    catch (e) { if (e && e.name === "AbortError") { say("Sharing cancelled. You can copy the code below instead."); reveal(); return; } }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(code); say("Save code copied to your clipboard.", "ok"); reveal(); return; } catch (e) {}
+  }
+  say("Select the code below and copy it.");
+  reveal();
+}
+async function copyExport() {
+  const box = $("exportCode"), note = $("exportNote");
+  try { await navigator.clipboard.writeText(box.value); note.textContent = "Save code copied to your clipboard."; note.className = "note ok"; }
+  catch (e) { box.focus(); box.select(); note.textContent = "Couldn't reach the clipboard. Select the code and copy it."; note.className = "note bad"; }
+}
+function showImport() {
+  openOverlay(`
+    <span class="eyebrow">Save backup</span>
+    <h2>Import save</h2>
+    <p>Paste a code from <b>Export save</b>. It replaces the seed bank and jar on this device.</p>
+    <textarea class="code" id="importCode" aria-label="Save code to import" placeholder="Paste your save code here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="note" id="importNote" role="status"></p>
+    <div class="btn-row"><button class="btn primary" id="doImport">Restore save</button><button class="btn" id="toTitle">Cancel</button></div>
+  `);
+}
+function readImport(code) {
+  let obj;
+  try { obj = JSON.parse(fromB64(code.trim())); } catch (e) { throw new Error("That doesn't look like a save code. Check that you copied all of it."); }
+  if (!obj || typeof obj !== "object" || obj.game !== "terrarium-cards") throw new Error("That code isn't a Terrarium Cards save.");
+  if (obj.v !== 1) throw new Error("That save comes from a newer version of the game.");
+  const data = obj.data;
+  if (!data || typeof data !== "object") throw new Error("That save code is empty.");
+  const keys = Object.keys(data).filter(k => k.startsWith(SAVE_PREFIX) && typeof data[k] === "string");
+  if (!keys.length) throw new Error("That save code is empty.");
+  return { obj, keys };
+}
+function doImport() {
+  const note = $("importNote"), bad = msg => { note.textContent = msg; note.className = "note bad"; };
+  const code = $("importCode").value;
+  if (!code.trim()) return bad("Paste a save code first.");
+  let parsed; try { parsed = readImport(code); } catch (e) { return bad(e.message); }
+  const { obj, keys } = parsed;
+  let when = ""; try { when = obj.at ? ` from ${new Date(obj.at).toLocaleString()}` : ""; } catch (e) {}
+  if (!confirm(`Restore this save${when}? Your current seed bank and jar on this device will be replaced.`)) return;
+  try {
+    saveKeys().forEach(k => localStorage.removeItem(k));
+    keys.forEach(k => localStorage.setItem(k, obj.data[k]));
+  } catch (e) { return bad("Couldn't write the save on this device (storage may be full or blocked)."); }
+  location.reload();
 }
 function unlockBlurb(k) {
   return { beetle: "Fast-breeding grazer that prefers ferns and violets.", bloom: "A light-loving flower. Thrives in summer.", spider: "Hardy hunter that survives lean weeks.", fungi: "Recycles the dead into rich soil." }[k];
@@ -689,6 +780,10 @@ $("panel").addEventListener("click", e => {
   if (t.id === "newBtn") { newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
   else if (t.id === "resumeBtn") { S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
   else if (t.id === "toTitle") showTitle();
+  else if (t.id === "exportBtn") showExport();
+  else if (t.id === "copyCode") copyExport();
+  else if (t.id === "importBtn") showImport();
+  else if (t.id === "doImport") doImport();
   else if (t.id === "skipDraft") takeDraft(null);
   else if (t.dataset.unlock) {
     const k = t.dataset.unlock, c = SPECIES[k].cost;
