@@ -1,0 +1,1357 @@
+<title>Lantern Deep</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#14100d">
+<meta name="description" content="A roguelike descent in short runs. Chart a path down fifteen floors, read every monster's next move, and keep your lantern lit.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquarda+Bastarda+9&family=JetBrains+Mono:wght@500;800&family=Spline+Sans+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a roguelike terminal held up to lantern light. Vitals on top; the stage shows either the branching map
+   (scrolls downward into the deep) or the encounter frame; message log and pack below.
+   Square double-ruled frames, coloured glyphs instead of pictures. Single committed dark theme. */
+:root {
+  color-scheme: dark;
+  --soot: #14100d;      /* ground */
+  --stone: #1f1814;     /* frames */
+  --stone-2: #2b221c;   /* raised */
+  --line: #5c4b3d;      /* rules */
+  --ink: #e2d3b8;       /* text */
+  --dim: #8d7d68;       /* secondary text */
+  --flame: #ffad42;     /* lantern, oil, gold */
+  --blood: #e0493c;     /* damage, health */
+  --moss: #86b86b;      /* healing, block */
+  --frost: #8cc6dc;     /* info, status */
+  --spell: #c3a8f0;     /* relics, events */
+  --f-black: "Jacquarda Bastarda 9", "UnifrakturMaguntia", Georgia, serif;
+  --f-mono: "Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-glyph: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --light: 70%;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--soot); color: var(--ink);
+  font-family: var(--f-mono); font-size: 14px; line-height: 1.45;
+  overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 4;
+  background: radial-gradient(circle at 50% 45%,
+    transparent 0 calc(var(--light) - 18%),
+    rgba(10, 7, 5, .3) calc(var(--light) - 18%) calc(var(--light) - 8%),
+    rgba(10, 7, 5, .55) calc(var(--light) - 8%) var(--light),
+    rgba(10, 7, 5, .78) var(--light));
+}
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 4;
+  background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+  opacity: .5;
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, transparent 0 calc(var(--light) - 8%), #000 calc(var(--light) + 8%));
+          mask-image: radial-gradient(circle at 50% 45%, transparent 0 calc(var(--light) - 8%), #000 calc(var(--light) + 8%));
+}
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: none; padding: 0; text-align: left; }
+button:focus-visible { outline: 2px solid var(--flame); outline-offset: 2px; }
+kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); background: var(--dim); padding: 0 4px; min-width: 1.4em; display: inline-block; text-align: center; }
+.dmg { color: var(--blood); } .heal { color: var(--moss); } .gold { color: var(--flame); } .info { color: var(--frost); } .spell { color: var(--spell); }
+
+#app {
+  height: 100%; max-width: 560px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+#app > * { position: relative; z-index: 5; }
+
+/* Top */
+.top { display: flex; align-items: baseline; gap: 10px; }
+.top .title { font-family: var(--f-black); font-size: 1.45rem; line-height: 1; color: var(--flame); white-space: nowrap; }
+.top .where { flex: 1; color: var(--dim); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .where b { color: var(--ink); font-weight: 600; }
+.menu { font-family: var(--f-glyph); font-size: .8rem; color: var(--dim); border: 1px solid var(--line); padding: 2px 8px; }
+
+/* Vitals */
+.vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; font-size: .78rem; }
+.vital { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 6px; align-items: center; }
+.vital .k { color: var(--dim); letter-spacing: .06em; }
+.vital .v { font-family: var(--f-glyph); font-variant-numeric: tabular-nums; }
+.cells { display: flex; gap: 2px; height: 9px; }
+.cells i { flex: 1; background: var(--stone-2); }
+.hp .cells i.on, .foe .cells i.on { background: var(--blood); }
+.oil .cells i.on { background: var(--flame); }
+.line2 { grid-column: 1 / -1; display: flex; gap: 6px 14px; flex-wrap: wrap; color: var(--dim); }
+.line2 b { color: var(--ink); font-family: var(--f-glyph); font-weight: 500; }
+.chip { font-family: var(--f-glyph); font-size: .7rem; padding: 0 5px; border: 1px solid currentColor; line-height: 1.5; white-space: nowrap; }
+
+/* Stage */
+.stage { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.stage.center { justify-content: center; }
+.prompt { color: var(--dim); font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 8px; }
+
+/* Map */
+.mapwrap { flex: 1 1 auto; min-height: 160px; overflow-y: auto; border: 3px double var(--line); background: var(--stone); position: relative; scroll-behavior: smooth; }
+.map { position: relative; margin: 0 10px 0 34px; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.map line { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.map line.trod { stroke: var(--flame); stroke-dasharray: none; stroke-width: 2.5; }
+.map line.open { stroke: var(--ink); stroke-dasharray: none; }
+.node { position: absolute; width: 36px; height: 36px; transform: translate(-50%, -50%); display: grid; place-items: center;
+  font-family: var(--f-glyph); font-weight: 800; font-size: 1.05rem; background: var(--soot); border: 1px solid var(--line); letter-spacing: -.05em; }
+.node.reach { border: 2px solid var(--flame); animation: blink 1.1s steps(2) infinite; }
+.node.visited { background: var(--stone-2); opacity: .6; }
+.node.cur { background: var(--flame); color: var(--soot) !important; opacity: 1; border-color: var(--flame); }
+.node.boss { width: 46px; height: 46px; font-size: 1.5rem; border: 3px double var(--blood); }
+.node.elite { border-color: var(--flame); }
+.node kbd { position: absolute; bottom: -9px; right: -9px; font-size: .62rem; }
+@keyframes blink { 50% { border-color: var(--ink); } }
+.rowlbl { position: absolute; left: -30px; width: 22px; text-align: right; font-family: var(--f-glyph); font-size: .65rem; color: var(--line); transform: translateY(-50%); }
+.rowlbl.now { color: var(--flame); }
+.biome { position: absolute; left: -24px; right: -6px; border-top: 1px solid var(--line); font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; padding-top: 2px; }
+.biome span { background: var(--stone); padding-right: 6px; }
+
+/* Encounter frame */
+.frame { border: 3px double var(--line); background: var(--stone); padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+.frame.boss { border-color: var(--blood); } .frame.elite { border-color: var(--flame); }
+.fhead { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
+.fhead .g { font-family: var(--f-glyph); font-weight: 800; font-size: 3.2rem; line-height: 1; text-align: center; }
+.fhead h2 { font-family: var(--f-black); font-weight: 400; font-size: 1.8rem; line-height: 1; margin: 0; }
+.fhead p { margin: 3px 0 0; color: var(--dim); font-size: .8rem; }
+.foes { display: flex; flex-direction: column; gap: 6px; }
+.foe { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 6px; border: 1px solid transparent; width: 100%; }
+.foe.sel { border-color: var(--flame); background: var(--stone-2); }
+.foe .g { font-family: var(--f-glyph); font-weight: 800; font-size: 2.3rem; line-height: 1; text-align: center; }
+.foe .nm { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.foe .nm b { font-family: var(--f-black); font-weight: 400; font-size: 1.35rem; line-height: 1; }
+.foe .nm .v { font-family: var(--f-glyph); font-size: .75rem; }
+.foe .cells { margin: 4px 0; }
+.foe .it { font-size: .78rem; }
+.foe .it .lbl { color: var(--flame); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; margin-right: 5px; }
+.foe .it .then { color: var(--dim); }
+.foe .sts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.passive { font-size: .74rem; color: var(--frost); }
+.fbody { margin: 0; font-size: .85rem; max-width: 60ch; }
+.cmds { display: flex; flex-direction: column; border-top: 1px dotted var(--line); }
+.cmd { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 10px; align-items: baseline; padding: 8px 4px; border-bottom: 1px dotted var(--line); width: 100%; }
+.cmd:last-child { border-bottom: none; }
+.cmd:hover:not(:disabled) { background: var(--stone-2); }
+.cmd .cn { font-weight: 600; }
+.cmd .cd { color: var(--dim); font-size: .74rem; text-align: right; }
+.cmd.hot .cn { color: var(--flame); }
+.cmd.skill .cn { color: var(--spell); }
+.cmd:disabled { opacity: .38; cursor: default; }
+
+/* Log and pack */
+.log { display: flex; flex-direction: column; gap: 1px; font-size: .78rem; min-height: 3.6em; justify-content: flex-end; }
+.log div { color: var(--dim); }
+.log div:last-child { color: var(--ink); }
+.log div:last-child::before { content: "› "; color: var(--flame); }
+.tip { font-size: .74rem; color: var(--frost); min-height: 1.1em; }
+.pack { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: .76rem; padding-bottom: env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--line); padding-top: 6px; }
+.pack .k { color: var(--dim); letter-spacing: .1em; font-size: .66rem; text-transform: uppercase; }
+.pack button { display: inline-flex; gap: 5px; }
+.pack .pg { font-family: var(--f-glyph); font-weight: 800; }
+.pack .empty { color: var(--line); }
+
+/* Overlay screens */
+.overlay { position: fixed; inset: 0; z-index: 20; background: var(--soot); display: flex; justify-content: center; align-items: flex-start; overflow-y: auto;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 20px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.panel { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; }
+.panel h1 { font-family: var(--f-black); font-weight: 400; font-size: 3.6rem; line-height: .9; margin: 0; color: var(--flame); }
+.panel h2 { font-family: var(--f-black); font-weight: 400; font-size: 2.2rem; line-height: 1; margin: 0; }
+.panel p { margin: 0; color: var(--dim); max-width: 60ch; }
+.panel p b { color: var(--ink); font-weight: 600; }
+.sec { color: var(--flame); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; border-bottom: 1px solid var(--line); padding-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
+.sec span { color: var(--dim); letter-spacing: .04em; text-transform: none; }
+pre.art { font-family: var(--f-glyph); font-size: .9rem; line-height: 1.15; margin: 0; color: var(--dim); overflow-x: auto; }
+pre.art .at { color: var(--flame); font-weight: 800; } pre.art .r { color: #b98b5e; font-weight: 800; } pre.art .dr { color: var(--flame); } pre.art .st { color: var(--ink); font-weight: 800; }
+.rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: .8rem; color: var(--dim); }
+.rules li { display: grid; grid-template-columns: 1.4em 1fr; gap: 6px; }
+.rules li span:first-child { font-family: var(--f-glyph); font-weight: 800; color: var(--flame); }
+.rules b { color: var(--ink); font-weight: 600; }
+.pick { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 10px; align-items: start; padding: 10px 4px; border-bottom: 1px dotted var(--line); width: 100%; }
+.pick:hover:not(:disabled) { background: var(--stone); }
+.pick .g { font-family: var(--f-glyph); font-weight: 800; font-size: 1.6rem; line-height: 1; text-align: center; }
+.pick b { font-weight: 600; }
+.pick .d { font-size: .77rem; color: var(--dim); }
+.pick .s { font-family: var(--f-glyph); font-size: .7rem; color: var(--flame); }
+.pick .r { font-family: var(--f-glyph); font-size: .75rem; color: var(--flame); white-space: nowrap; }
+.pick .r.own { color: var(--moss); } .pick .r.no { color: var(--line); }
+.pick:disabled { opacity: .42; cursor: default; }
+.stepper { display: flex; gap: 10px; align-items: center; }
+.stepper button { border: 1px solid var(--line); width: 34px; height: 30px; text-align: center; font-family: var(--f-glyph); }
+.stepper button:disabled { opacity: .35; }
+.stepper b { font-family: var(--f-glyph); color: var(--flame); min-width: 2ch; text-align: center; }
+.asc { font-size: .76rem; color: var(--dim); margin: 0; padding-left: 1.2em; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 6px 12px; color: var(--dim); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--flame); border-color: var(--flame); }
+.codex { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.codex div { border: 1px solid var(--line); padding: 6px 8px; display: grid; grid-template-columns: 1.8em 1fr; gap: 6px; align-items: center; font-size: .78rem; }
+.codex .g { font-family: var(--f-glyph); font-weight: 800; font-size: 1.2rem; text-align: center; }
+.codex small { color: var(--dim); display: block; font-size: .68rem; }
+.codex .unseen { color: var(--line); }
+.hist { display: flex; flex-direction: column; font-size: .78rem; }
+.hist div { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 6px 2px; border-bottom: 1px dotted var(--line); }
+.hist small { color: var(--dim); display: block; }
+.summary { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; font-family: var(--f-glyph); font-variant-numeric: tabular-nums; }
+.summary span:nth-child(odd) { color: var(--dim); font-family: var(--f-mono); }
+.share { font-family: var(--f-glyph); font-size: .8rem; background: var(--stone); border: 1px dashed var(--line); padding: 10px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; margin: 0; word-break: break-all; }
+.big-btn { border: 3px double var(--flame); color: var(--flame); padding: 10px 16px; font-weight: 600; text-align: center; width: 100%; }
+.big-btn:hover { background: var(--stone); }
+.row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.row-btns > * { flex: 1 1 140px; }
+.ghost-btn { border: 1px solid var(--line); color: var(--dim); padding: 8px 12px; text-align: center; }
+.unlocked-note { color: var(--moss); font-size: .8rem; }
+
+@keyframes jolt { 0%,100% { transform: translate(0,0); } 30% { transform: translate(-4px, 1px); } 60% { transform: translate(3px, -1px); } }
+.jolt { animation: jolt .22s steps(3); }
+@media (max-height: 700px) { .fhead .g { font-size: 2.4rem; } .foe .g { font-size: 1.8rem; } .log { min-height: 2.6em; } }
+@media (max-width: 380px) { .top .title { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+
+<div id="app">
+  <div class="top"><span class="title">Lantern Deep</span><span class="where" id="where"></span><button class="menu" id="menuBtn" aria-label="Open menu">≡ menu</button></div>
+  <div class="vitals">
+    <div class="vital hp"><span class="k">HP</span><span class="cells" id="hpCells"></span><span class="v" id="hpTxt"></span></div>
+    <div class="vital oil"><span class="k">OIL</span><span class="cells" id="oilCells"></span><span class="v" id="oilTxt"></span></div>
+    <div class="line2" id="line2"></div>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="log" id="log"></div>
+  <div class="tip" id="tip"></div>
+  <div class="pack" id="pack"></div>
+</div>
+<div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
+
+<script>
+"use strict";
+// =====================================================================
+// Data
+// =====================================================================
+const ROWS = 15, LANES = 4, ROWH = 50;
+const BIOMES = [
+  { name: "The Crypt",      col: "#b9a88c", rule: "No special rules. Learn the patterns." },
+  { name: "Drowned Caves",  col: "#8cc6dc", rule: "Damp: even-numbered floors cost 1 extra oil." },
+  { name: "Fungal Deep",    col: "#9fd35f", rule: "Spores: 1 in 4 rooms poisons you as you enter." },
+];
+const biomeOf = row => row <= 5 ? 0 : row <= 10 ? 1 : 2;
+
+const HEROES = {
+  warden:   { name: "Warden",      col: "#e2d3b8", hp: 26, atk: 3, def: 1, oil: 12, items: ["potion"], skill: "bash",    txt: "Steady and armoured. Starts with a draught." },
+  rogue:    { name: "Cutpurse",    col: "#86b86b", hp: 24, atk: 3, def: 0, oil: 12, items: ["smoke"],  skill: "cheap",   txt: "First strike each fight deals double. Sneaking costs 1 oil less.", unlock: "rogue" },
+  lamp:     { name: "Lamplighter", col: "#ffad42", hp: 24, atk: 3, def: 1, oil: 18, items: ["bomb"],   skill: "flare",   txt: "Extra oil, and burns it as a weapon.", unlock: "lamp" },
+  alch:     { name: "Alchemist",   col: "#4fc1b5", hp: 22, atk: 3, def: 1, oil: 14, items: ["potion", "bomb", "firepot"], skill: "brew", txt: "Carries 4 items. Items are 50% stronger.", unlock: "alch" },
+  penitent: { name: "Penitent",    col: "#c3a8f0", hp: 30, atk: 3, def: 1, oil: 12, items: [],         skill: "mortify", txt: "Carries no items. Starts with two relics.", unlock: "penitent" },
+};
+const SKILLS = {
+  bash:    { name: "Shield Bash", d: () => `deal ${2 + defVal() * 2}, stun target`, once: true },
+  cheap:   { name: "Cheap Shot",  d: () => `deal ${atkVal()}, bleed 2 · free`, once: true, free: true },
+  flare:   { name: "Flare",       d: () => `${has("blood") ? "2 health" : "2 oil"}: burn 4 on every enemy · free`, free: true },
+  brew:    { name: "Brew",        d: () => "make a random item · free", once: true, free: true },
+  mortify: { name: "Mortify",     d: () => "lose 3 health: next strike triple · free", once: true, free: true },
+};
+
+// pat: repeating cycle of intents. Passives: armor, dark, split, summon.
+const MONSTERS = {
+  // The Crypt
+  rat:     { name: "Cave Rat",          g: "r", col: "#b98b5e", hp: 5,  atk: 2, tier: 1, pat: ["atk", "atk", "poison"], txt: "Its bites carry rot." },
+  bats:    { name: "Bat Swarm",         g: "b", col: "#a58bd1", hp: 4,  atk: 3, tier: 1, pat: ["atk", "drain"], txt: "Wings snuff the wick." },
+  skel:    { name: "Rattling Skeleton", g: "z", col: "#e2d3b8", hp: 7,  atk: 3, tier: 1, pat: ["guard", "atk", "atk"], txt: "Hides behind a rusted shield." },
+  slime:   { name: "Lamp Slime",        g: "j", col: "#9fd35f", hp: 9,  atk: 2, tier: 1, pat: ["atk", "heal"], txt: "Reforms if you give it time." },
+  imp:     { name: "Pickpocket Imp",    g: "i", col: "#e0604f", hp: 6,  atk: 2, tier: 1, pat: ["steal", "atk", "steal"], txt: "Grabs your gold. Kill it to get it back." },
+  jelly:   { name: "Splitting Jelly",   g: "J", col: "#4fc1b5", hp: 8,  atk: 2, tier: 1, split: 1, pat: ["atk", "atk", "guard"], txt: "Cut it down and there are two." },
+  moth:    { name: "Grave Moth",        g: "v", col: "#e6d36b", hp: 6,  atk: 3, tier: 1, pat: ["evade", "atk", "drain"], txt: "Hard to hit while it flutters." },
+  // Drowned Caves
+  ghoul:   { name: "Ghoul",             g: "Z", col: "#a3bd6a", hp: 12, atk: 3, tier: 2, pat: ["atk", "charge", "heavy"], txt: "Winds up a terrible swing." },
+  spider:  { name: "Well Spider",       g: "s", col: "#b7a6d8", hp: 10, atk: 3, tier: 2, pat: ["poison", "atk", "guard"], txt: "Venom lingers between rooms." },
+  cultist: { name: "Ash Cultist",       g: "c", col: "#d17a3a", hp: 10, atk: 3, tier: 2, pat: ["drain", "burn", "heal"], txt: "Feeds on lantern light." },
+  mimic:   { name: "Mimic",             g: "m", col: "#c89b4a", hp: 11, atk: 4, tier: 2, pat: ["charge", "heavy", "atk"], txt: "It was never a chest." },
+  hound:   { name: "Gloom Hound",       g: "d", col: "#7d8cc0", hp: 11, atk: 3, tier: 2, dark: true, pat: ["atk", "atk", "charge", "heavy"], txt: "Bites harder the darker it gets." },
+  mite:    { name: "Rust Mite",         g: "x", col: "#c4703f", hp: 9,  atk: 3, tier: 2, pat: ["corrode", "atk", "atk"], txt: "Eats through armour." },
+  bandit:  { name: "Tunnel Bandit",     g: "p", col: "#d9b44a", hp: 12, atk: 3, tier: 2, pat: ["steal", "atk", "guard", "atk"], txt: "Wants your purse more than your life." },
+  eel:     { name: "Cave Eel",          g: "e", col: "#5fb3b3", hp: 10, atk: 3, tier: 2, pat: ["atk", "pierce", "guard"], txt: "Strikes from under the water." },
+  // Fungal Deep
+  wraith:  { name: "Wraith",            g: "W", col: "#a9d6e5", hp: 14, atk: 4, tier: 3, pat: ["drain", "atk", "charge", "heavy"], txt: "Cold hands reach for the flame." },
+  ogre:    { name: "Tunnel Ogre",       g: "O", col: "#c08a62", hp: 20, atk: 5, tier: 3, pat: ["atk", "charge", "heavy", "stun"], txt: "Slow, and very strong." },
+  serpent: { name: "Blind Serpent",     g: "S", col: "#7fb069", hp: 15, atk: 4, tier: 3, pat: ["poison", "guard", "atk", "atk"], txt: "Strikes by smell." },
+  golem:   { name: "Stone Golem",       g: "G", col: "#a8a291", hp: 16, atk: 4, tier: 3, armor: 2, pat: ["atk", "guard", "charge", "heavy"], txt: "Blades glance off. Bombs and fire do not." },
+  drake:   { name: "Cave Drake",        g: "D", col: "#ef6b3a", hp: 16, atk: 4, tier: 3, pat: ["atk", "burn", "guard", "pierce"], txt: "Its fire goes round any shield." },
+  lich:    { name: "Bone Lich",         g: "L", col: "#c3a8f0", hp: 15, atk: 4, tier: 3, pat: ["hex", "atk", "drain", "heal"], txt: "Its curse weakens your next blow." },
+  myconid: { name: "Myconid",           g: "M", col: "#c9a46b", hp: 14, atk: 3, tier: 3, pat: ["healall", "atk", "charge", "heavy"], txt: "Tends the spores around it." },
+  sporeling: { name: "Sporeling",       g: "f", col: "#b5d37a", hp: 6,  atk: 2, tier: 3, split: 1, pat: ["poison", "atk"], txt: "Bursts into more of itself." },
+  // Elites
+  knight:  { name: "Bone Knight",       g: "K", col: "#efe2c6", hp: 18, atk: 5, tier: 1, elite: true, pat: ["guard", "atk", "charge", "heavy"], txt: "A knight who forgot how to die." },
+  ratking: { name: "Rat King",          g: "R", col: "#b98b5e", hp: 16, atk: 3, tier: 1, elite: true, summon: "rat", pat: ["summon", "atk", "charge", "heavy"], txt: "Never alone for long." },
+  queen:   { name: "Hollow Queen",      g: "Q", col: "#d39be6", hp: 24, atk: 5, tier: 2, elite: true, pat: ["drain", "atk", "heal", "charge", "heavy"], txt: "She keeps the caves dark." },
+  captain: { name: "Drowned Captain",   g: "C", col: "#5fb3b3", hp: 22, atk: 4, tier: 2, elite: true, pat: ["steal", "pierce", "guard", "charge", "heavy"], txt: "Still collecting his tolls." },
+  hulk:    { name: "Spore Hulk",        g: "H", col: "#9fd35f", hp: 26, atk: 5, tier: 3, elite: true, armor: 1, pat: ["poison", "atk", "charge", "heavy", "healall"], txt: "More fungus than flesh." },
+  seer:    { name: "Ashen Seer",        g: "A", col: "#ef6b3a", hp: 22, atk: 5, tier: 3, elite: true, pat: ["hex", "burn", "stun", "atk", "heal"], txt: "Sees your next move and hates it." },
+  // Bosses
+  warden:  { name: "Warden of the Well", g: "&", col: "#ff5a4a", hp: 30, atk: 5, tier: 4, boss: true, pat: ["atk", "poison", "charge", "heavy", "guard", "pierce", "atk"], txt: "The thing at the bottom of the stairs." },
+  eater:   { name: "The Lantern Eater", g: "Ω", col: "#ffad42", hp: 32, atk: 5, tier: 4, boss: true, pat: ["drain2", "atk", "stun", "charge", "heavy", "drain2", "guard"], txt: "It came for your light, not you." },
+  mother:  { name: "Mother of Spores",  g: "Ψ", col: "#9fd35f", hp: 34, atk: 4, tier: 4, boss: true, summon: "sporeling", pat: ["summon", "poison", "atk", "healall", "charge", "heavy"], txt: "The whole deep is her body." },
+};
+const ENC = {
+  1: [["rat"], ["bats"], ["skel"], ["slime"], ["imp"], ["jelly"], ["moth"], ["rat", "rat"], ["bats", "imp"], ["skel", "rat"], ["moth", "bats"]],
+  2: [["ghoul"], ["spider"], ["cultist"], ["hound"], ["mite"], ["bandit"], ["eel"], ["spider", "rat"], ["cultist", "bats"], ["mite", "imp"], ["eel", "jelly"], ["bandit", "imp"]],
+  3: [["wraith"], ["ogre"], ["serpent"], ["golem"], ["drake"], ["lich"], ["myconid", "sporeling"], ["sporeling", "sporeling"], ["lich", "skel"], ["wraith", "moth"], ["golem", "mite"]],
+};
+const ELITES = { 1: ["knight", "ratking"], 2: ["queen", "captain"], 3: ["hulk", "seer"] };
+const BOSSES = ["warden", "eater", "mother"];
+
+const ITEMS = {
+  potion:   { name: "Draught",  g: "!", col: "#e0493c", txt: "Heal 8." },
+  bomb:     { name: "Bomb",     g: "*", col: "#ffad42", txt: "8 damage to every enemy. Ignores block and armour." },
+  smoke:    { name: "Smoke",    g: "~", col: "#8cc6dc", txt: "Escape any fight but the last one." },
+  firepot:  { name: "Firepot",  g: "§", col: "#ef6b3a", txt: "Burn 4 on your target." },
+  knives:   { name: "Knives",   g: "/", col: "#e2d3b8", txt: "4 damage and bleed 2 on your target." },
+  antidote: { name: "Antidote", g: "¡", col: "#86b86b", txt: "Cure poison and burn. Heal 3." },
+};
+const RELICS = {
+  whet:     { name: "Whetstone",         txt: "+1 attack." },
+  buckler:  { name: "Iron Buckler",      txt: "+1 block against every hit." },
+  fang:     { name: "Leech Fang",        txt: "Heal 2 when you kill a monster." },
+  flask:    { name: "Spare Flask",       txt: "+4 max oil, refilled now." },
+  coin:     { name: "Lucky Coin",        txt: "+50% gold from monsters, traps and chests." },
+  briar:    { name: "Briar Cloak",       txt: "Guarding deals 2 damage back to each attacker." },
+  eye:      { name: "Cat's Eye",         txt: "See behind shut doors on the map." },
+  feather:  { name: "Ember Feather",     txt: "Once, rise again at 8 health." },
+  heart:    { name: "Ember Heart",       txt: "+6 max health, healed now." },
+  boots:    { name: "Soft Boots",        txt: "Sneaking past a fight costs 1 oil less." },
+  wick:     { name: "Slow Wick",         txt: "Every third floor costs no oil." },
+  glass:    { name: "Glass Sword",       txt: "Strikes deal double damage. You can no longer guard.", pack: "duelist", style: true },
+  riposte:  { name: "Riposte Gauntlet",  txt: "Damage you block while guarding is added to your next strike.", pack: "duelist", style: true },
+  serrated: { name: "Serrated Edge",     txt: "Every strike adds 1 bleed.", pack: "duelist" },
+  pommel:   { name: "Heavy Pommel",      txt: "Every third strike stuns.", pack: "duelist" },
+  cloak:    { name: "Shadow Cloak",      txt: "Sneaking costs 1 oil and lifts 3 gold.", pack: "wanderer", style: true },
+  ledger:   { name: "Peddler's Ledger",  txt: "Peddlers charge 30% less. +1 gold per floor.", pack: "wanderer", style: true },
+  dice:     { name: "Gambler's Knuckle", txt: "Every strike rolls a die: 1 misses, 6 deals triple.", pack: "wanderer", style: true },
+  satchel:  { name: "Bomb Satchel",      txt: "Carry 2 more items. Bombs deal 12.", pack: "alchemy", style: true },
+  tinder:   { name: "Tinderbox",         txt: "Bombs also burn every enemy for 3.", pack: "alchemy" },
+  venom:    { name: "Venom Gland",       txt: "Every strike adds 1 poison.", pack: "alchemy" },
+  salts:    { name: "Smelling Salts",    txt: "You can't be stunned.", pack: "alchemy" },
+  blood:    { name: "Blood Wick",        txt: "Oil is never spent. You pay in health instead, 1 per oil.", pack: "rites", style: true },
+  torc:     { name: "Berserker Torc",    txt: "+1 attack for every 5 health you are missing.", pack: "rites", style: true },
+};
+const TRAPS = [
+  { name: "Spike Pit", base: 3, txt: "A false floor over iron spikes." },
+  { name: "Dart Wall", base: 2, txt: "Tiny holes line both walls." },
+  { name: "Gas Vent",  base: 1, poison: 2, txt: "Green mist seeps from the cracks." },
+];
+const INTENTS = {
+  atk:     ["Attack",      d => `hits for <b>${d}</b>`],
+  charge:  ["Winding up",  (d, m) => `next turn hits for <b>${m.atk * 2}</b>`],
+  heavy:   ["Heavy blow",  d => `smashes for <b>${d}</b>. Guard!`],
+  guard:   ["Guard",       (d, m) => `blocks <b>${m.atk + 2}</b> of your strike`],
+  heal:    ["Mend",        (d, m) => `heals itself <b>${healAmt(m)}</b>, hits for <b>${d}</b>`],
+  healall: ["Rally",       (d, m) => `heals every enemy <b>${healAmt(m)}</b>, hits for <b>${d}</b>`],
+  poison:  ["Venom",       d => `hits for <b>${d}</b>, poison 2`],
+  drain:   ["Snuff",       d => `hits for <b>${d}</b>, drains 1 oil`],
+  drain2:  ["Devour light", d => `hits for <b>${d}</b>, drains 2 oil`],
+  steal:   ["Pilfer",      (d, m) => `hits for <b>${d}</b>, steals <b>${stealAmt(m)}</b> gold`],
+  evade:   ["Flutter",     () => "your strikes miss it this turn"],
+  corrode: ["Corrode",     d => `hits for <b>${d}</b>, your block −1 this fight`],
+  pierce:  ["Pierce",      d => `hits for <b>${d}</b>. Guarding won't help`],
+  hex:     ["Hex",         d => `hits for <b>${d}</b>, weakens your next strike`],
+  burn:    ["Fire",        d => `hits for <b>${d}</b>, burn 2`],
+  stun:    ["Slam",        d => `hits for <b>${d}</b>, stuns you`],
+  summon:  ["Call",        (d, m) => `calls a ${MONSTERS[MB(m).summon].name.toLowerCase()}`],
+};
+const EVENTS = {
+  cell:   { name: "The Locked Cell", txt: "Someone rattles the bars and begs you to pick the lock.",
+            opts: [{ id: "pick", n: "Pick the lock", d: "2 oil. Who knows who's inside." }] },
+  well:   { name: "The Black Well", txt: "Still black water, cold as iron. Coins glint at the bottom.",
+            opts: [{ id: "drink", n: "Drink", d: "Half the time: full health. Otherwise: poison 4." },
+                   { id: "toss", n: "Toss in 5 gold", d: "+2 max oil, +2 oil.", need: () => S.gold >= 5 }] },
+  stair:  { name: "The Broken Stair", txt: "The stairs have fallen away. The floor below is a long drop.",
+            opts: [{ id: "jump", n: "Jump", d: "Skip a floor. Take 6 damage when you land.", need: () => S.row <= 11 },
+                   { id: "climb", n: "Climb down", d: "Slow and safe. 2 oil." }] },
+  ghost:  { name: "The Old Lamplighter", txt: "A ghost holds out a lamp. It wants to trade.",
+            opts: [{ id: "fill", n: "Give 5 health", d: "Your lantern is refilled.", need: () => S.hp > 5 },
+                   { id: "warm", n: "Give 4 oil", d: "Heal 10.", need: () => S.oil >= 4 || has("blood") }] },
+  dice:   { name: "Bone Dice", pack: "strange", txt: "A skeleton with a cup of knucklebones nods at the empty stool.",
+            opts: [{ id: "bet", n: "Bet 10 gold", d: "Double or nothing.", need: () => S.gold >= 10 },
+                   { id: "blood", n: "Wager 3 health", d: "Win: +1 attack. Lose: nothing back.", need: () => S.hp > 3 }] },
+  armory: { name: "Forgotten Armory", pack: "strange", txt: "Two weapons survive on the rack. You can carry one.",
+            opts: [{ id: "blade", n: "Heavy blade", d: "+2 attack, −1 block.", need: () => S.def >= 1 },
+                   { id: "shield", n: "Tower shield", d: "+2 block, −1 attack.", need: () => S.atk >= 2 }] },
+  altar:  { name: "Altar of Bones", pack: "strange", txt: "An altar of stacked skulls. It hungers.",
+            opts: [{ id: "swap", n: "Offer your newest relic", d: "Choose one of three new relics.", need: () => S.relics.length > 0 },
+                   { id: "tithe", n: "Offer 10 gold", d: "Cure poison, +3 max health.", need: () => S.gold >= 10 }] },
+  giant:  { name: "The Sleeping Giant", pack: "secrets", txt: "Something enormous snores on a heap of coins.",
+            opts: [{ id: "rob", n: "Fill your pockets", d: "60%: a fortune. 40%: it wakes up." }] },
+  shrooms:{ name: "Mushroom Ring", pack: "secrets", txt: "Pale caps grow in a perfect circle. They smell like bread.",
+            opts: [{ id: "eat", n: "Eat one", d: "Something happens. Probably good." },
+                   { id: "dry", n: "Pick and dry them", d: "Make an antidote.", need: () => S.items.length < cap() }] },
+  oracle: { name: "The Blind Seer", pack: "secrets", txt: "An old woman with clouded eyes holds out a palm.",
+            opts: [{ id: "reveal", n: "Pay 5 gold", d: "She names what waits behind every shut door.", need: () => S.gold >= 5 },
+                   { id: "fore", n: "Pay 12 gold", d: "See each monster's move after next, for the rest of the run.", need: () => S.gold >= 12 && !S.foresight }] },
+};
+const UNLOCKS = [
+  { id: "rogue",    cat: "Heroes", cost: 20, name: "Cutpurse",       txt: "A hero for sneaking and bleeding. Skill: Cheap Shot." },
+  { id: "lamp",     cat: "Heroes", cost: 40, name: "Lamplighter",    txt: "Extra oil, and a skill that burns it. Skill: Flare." },
+  { id: "alch",     cat: "Heroes", cost: 60, name: "Alchemist",      txt: "Four item slots and stronger items. Skill: Brew.", req: "lamp" },
+  { id: "penitent", cat: "Heroes", cost: 80, name: "Penitent",       txt: "No items, two starting relics. Skill: Mortify.", req: "rogue" },
+  { id: "duelist",  cat: "Relics", cost: 25, name: "Duelist's Kit",  txt: "Glass Sword, Riposte Gauntlet, Serrated Edge, Heavy Pommel." },
+  { id: "wanderer", cat: "Relics", cost: 30, name: "Wanderer's Kit", txt: "Shadow Cloak, Peddler's Ledger, Gambler's Knuckle." },
+  { id: "alchemy",  cat: "Relics", cost: 35, name: "Alchemy Kit",    txt: "Bomb Satchel, Tinderbox, Venom Gland, Smelling Salts.", req: "duelist" },
+  { id: "rites",    cat: "Relics", cost: 40, name: "Blood Rites",    txt: "Blood Wick, Berserker Torc.", req: "wanderer" },
+  { id: "strange",  cat: "Rooms",  cost: 20, name: "Strange Rooms",  txt: "Bone Dice, Forgotten Armory, Altar of Bones." },
+  { id: "secrets",  cat: "Rooms",  cost: 35, name: "Deeper Secrets", txt: "The Sleeping Giant, Mushroom Ring, The Blind Seer.", req: "strange" },
+  { id: "pockets",  cat: "Perks",  cost: 15, name: "Deep Pockets",   txt: "Start every run with 8 gold." },
+  { id: "kit",      cat: "Perks",  cost: 25, name: "Field Kit",      txt: "Start every run with knives." },
+  { id: "reserve",  cat: "Perks",  cost: 25, name: "Oil Reserve",    txt: "+2 max oil." },
+  { id: "skin",     cat: "Perks",  cost: 30, name: "Thick Skin",     txt: "+3 max health." },
+  { id: "foresight",cat: "Perks",  cost: 40, name: "Foresight",      txt: "See each monster's move after next.", req: "skin" },
+];
+const ASC = ["", "Monsters have 10% more health.", "Elites hit 1 harder.", "Start with 2 less oil.", "Campfires heal 7, not 10.",
+  "Monsters in the Fungal Deep have 10% more health.", "Peddlers charge 25% more.", "Start with 3 less health.", "Bosses have 25% more health.",
+  "Poison you suffer lasts 1 turn longer.", "Every fifth floor costs 1 extra oil."];
+
+// =====================================================================
+// Storage, RNG, sound
+// =====================================================================
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const META = "lantern-deep.meta.v2", RUN = "lantern-deep.run.v3";
+function loadMeta() {
+  const m = store.get(META, null);
+  const base = { embers: 0, unl: {}, ascMax: 0, kills: {}, relicsSeen: {}, history: [], daily: {}, runs: 0, wins: 0, bestScore: 0, bestRow: 0, sound: true, haptics: true };
+  if (m) return Object.assign(base, m);
+  const old = store.get("lantern-deep.meta.v1", null); // carry progress over from the first version
+  if (old) {
+    base.bestScore = old.bestScore || 0; base.runs = old.runs || 0; base.wins = old.wins || 0; base.bestRow = old.bestDepth || 0;
+    if ((old.bestDepth || 0) >= 8) base.unl.rogue = 1;
+    if ((old.wins || 0) > 0) base.unl.lamp = 1;
+    base.embers = Math.min(60, (old.runs || 0) * 3);
+  }
+  return base;
+}
+let meta = loadMeta();
+const saveMeta = () => store.set(META, meta);
+let S = null;
+let screen = "title", codexTab = "beasts", pendingHero = null, pendingAsc = 0, lastOver = null;
+
+function mulberry(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function R() { S.rs = (S.rs + 0x6D2B79F5) >>> 0; let t = S.rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const rnd = n => Math.floor(R() * n);
+const pick = a => a[rnd(a.length)];
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
+let AC = null; const fxq = new Set();
+const SOUNDS = {
+  hit:   [["square", 260, 120, .09, .06]],
+  hurt:  [["sawtooth", 150, 55, .16, .07]],
+  block: [["triangle", 700, 500, .07, .07]],
+  gold:  [["square", 880, 880, .05, .04], ["square", 1320, 1320, .07, .04, .05]],
+  heal:  [["sine", 440, 880, .18, .08]],
+  step:  [["triangle", 160, 130, .05, .05]],
+  relic: [["sine", 523, 523, .1, .06], ["sine", 659, 659, .1, .06, .09], ["sine", 784, 784, .16, .06, .18]],
+  win:   [["square", 392, 392, .12, .05], ["square", 523, 523, .12, .05, .12], ["square", 784, 784, .3, .05, .24]],
+  die:   [["sawtooth", 220, 40, .7, .07]],
+};
+const fx = k => fxq.add(k);
+function flushFx() {
+  if (!fxq.size) return;
+  const ks = [...fxq]; fxq.clear();
+  if (meta.haptics && navigator.vibrate && (ks.includes("hurt") || ks.includes("die"))) { try { navigator.vibrate(ks.includes("die") ? [60, 40, 120] : 35); } catch (e) {} }
+  if (!meta.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    for (const k of ks.slice(0, 3)) for (const [w, f1, f2, d, v, delay = 0] of SOUNDS[k] || []) {
+      const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+      o.type = w; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+    }
+  } catch (e) {}
+}
+
+// =====================================================================
+// Derived values
+// =====================================================================
+const has = r => S.relics.includes(r);
+const MB = m => MONSTERS[m.key];
+const cap = () => S.hero === "penitent" ? 0 : (S.hero === "alch" ? 4 : 3) + (has("satchel") ? 2 : 0);
+const pot = x => S.hero === "alch" ? Math.round(x * 1.5) : x;
+const atkVal = () => S.atk + (has("whet") ? 1 : 0) + (has("torc") ? Math.floor((S.maxHp - S.hp) / 5) : 0);
+const defVal = () => Math.max(0, S.def + (has("buckler") ? 1 : 0) - S.corrode);
+const price = p => Math.round(p * (has("ledger") ? 0.7 : 1) * (S.asc >= 6 ? 1.25 : 1));
+const goldMul = g => has("coin") ? Math.round(g * 1.5) : g;
+const owned = id => !!meta.unl[id];
+const packOpen = p => !p || (S && S.daily) || owned(p);
+const node = id => S.map.nodes[id];
+function healAmt(m) { return 1 + Math.min(3, m.tier); }
+function stealAmt(m) { return Math.min(S.gold, 2 + m.tier * 2); }
+const intentOf = (m, ahead = 0) => MB(m).pat[(m.pi + ahead) % MB(m).pat.length];
+
+// =====================================================================
+// Map generation (seeded, so the daily dungeon is the same for everyone)
+// =====================================================================
+function genMap(seed, bossKey, eventPool) {
+  const g = mulberry(seed ^ 0x51ED27), gi = n => Math.floor(g() * n), gp = a => a[gi(a.length)];
+  const nodes = {};
+  const get = (r, l) => { const id = `${r}-${l}`; return nodes[id] || (nodes[id] = { id, row: r, lane: l, next: [] }); };
+  const edges = [];
+  const starts = [0, 1, 2, 3].sort(() => g() - 0.5); starts.push(gi(4));
+  for (const s of starts) {
+    let l = s;
+    for (let r = 1; r < ROWS - 1; r++) {
+      const n = get(r, l);
+      let nl = clamp(l + gi(3) - 1, 0, LANES - 1);
+      for (const [er, ea, eb] of edges) if (er === r && ((l < ea && nl > eb) || (l > ea && nl < eb))) nl = eb; // no crossings
+      edges.push([r, l, nl]);
+      const m = get(r + 1, nl);
+      if (!n.next.includes(m.id)) n.next.push(m.id);
+      l = nl;
+    }
+  }
+  const boss = { id: "boss", row: ROWS, lane: 1.5, next: [], type: "boss", key: bossKey };
+  nodes.boss = boss;
+  Object.values(nodes).forEach(n => { if (n.row === ROWS - 1) n.next = ["boss"]; });
+  const weights = r => [["monster", 44], ["event", 14], ["elite", r >= 4 ? 9 : 0], ["fire", r >= 5 && r !== 13 ? 7 : 0], ["shop", 7], ["trap", 8], ["chest", 6], ["shrine", 5]];
+  for (const n of Object.values(nodes)) {
+    if (n.type) continue;
+    const t = biomeOf(n.row) + 1;
+    if (n.row === 1) n.type = "monster";
+    else if (n.row === 8) n.type = "vault";
+    else if (n.row === ROWS - 1) n.type = "fire";
+    else {
+      const w = weights(n.row), tot = w.reduce((s, x) => s + x[1], 0); let r = g() * tot;
+      n.type = "monster"; for (const [k, v] of w) { if ((r -= v) < 0) { n.type = k; break; } }
+    }
+    if (n.type === "monster") n.enc = gp(ENC[t]).slice();
+    if (n.type === "elite") n.enc = [gp(ELITES[t])];
+    if (n.type === "trap") { n.trap = gi(3); n.gold = 3 + gi(4) * t; }
+    if (n.type === "chest") { n.gold = 5 + gi(5) * t; n.item = g() < 0.45 ? gp(["potion", "bomb", "smoke", "firepot", "knives", "antidote"]) : null; n.mimic = n.row > 3 && g() < 0.2; }
+    if (n.type === "event") n.ev = gp(eventPool);
+    if (!["elite", "vault", "fire"].includes(n.type) && n.row > 1 && g() < 0.2) n.hide = true;
+  }
+  const rows = Array.from({ length: ROWS + 1 }, () => []);
+  Object.values(nodes).forEach(n => rows[n.row].push(n.id));
+  rows.forEach(r => r.sort((a, b) => nodes[a].lane - nodes[b].lane));
+  return { nodes, rows };
+}
+
+// =====================================================================
+// Runs
+// =====================================================================
+function newRun(heroKey, opts = {}) {
+  const daily = opts.daily || null;
+  const seed = daily ? hashStr("lantern-deep:" + daily) : (Math.random() * 4294967296) >>> 0;
+  const h = HEROES[heroKey], asc = daily ? 0 : (opts.asc || 0), perks = !daily;
+  S = {
+    v: 3, seed, rs: (seed ^ 0x9E3779B9) >>> 0, daily, hero: heroKey, asc,
+    hp: h.hp, maxHp: h.hp, atk: h.atk, def: h.def, oil: h.oil, maxOil: h.oil, gold: 0, poison: 0,
+    st: { burn: 0, stun: 0, weak: 0 }, corrode: 0, riposte: 0, strikes: 0, mortify: false, skillUsed: false,
+    items: h.items.slice(), relics: [], row: 0, pos: null, trail: [], jump: false,
+    phase: "map", room: null, msgs: [], kills: 0, revived: false, path: "", killer: "",
+    foresight: perks && owned("foresight"),
+  };
+  if (perks) {
+    if (owned("pockets")) S.gold += 8;
+    if (owned("reserve")) { S.maxOil += 2; S.oil += 2; }
+    if (owned("kit") && heroKey !== "penitent") S.items.push("knives");
+    if (owned("skin")) { S.maxHp += 3; S.hp += 3; }
+  }
+  if (asc >= 3) { S.maxOil -= 2; S.oil = S.maxOil; }
+  if (asc >= 7) { S.maxHp -= 3; S.hp = S.maxHp; }
+  S.items = S.items.slice(0, cap());
+  const g = mulberry(seed);
+  S.boss = BOSSES[Math.floor(g() * BOSSES.length)];
+  const evPool = Object.keys(EVENTS).filter(k => packOpen(EVENTS[k].pack));
+  S.map = genMap(seed, S.boss, evPool);
+  if (heroKey === "penitent") { for (let i = 0; i < 2; i++) { const p = relicPool(); if (p.length) gainRelic(pick(p), true); } }
+  say(daily ? `Daily descent for ${daily}. Everyone gets this same dungeon today.` : "The stairs go down into the dark. Choose your first room.");
+  meta.runs++; saveMeta(); save();
+}
+function save() { if (S && S.phase !== "over") store.set(RUN, S); }
+const say = h => { S.msgs.push(h); if (S.msgs.length > 4) S.msgs.shift(); };
+function relicPool() { return Object.keys(RELICS).filter(r => !S.relics.includes(r) && packOpen(RELICS[r].pack)); }
+
+function reachable() {
+  if (S.phase !== "map") return [];
+  let ids = S.pos ? node(S.pos).next : S.map.rows[1];
+  if (S.jump) ids = [...new Set(ids.flatMap(id => node(id).next))];
+  return ids;
+}
+function stepCost() {
+  let c = has("wick") && S.row % 3 === 2 ? 0 : 1;            // cost to enter the next floor
+  const nr = S.row + (S.jump ? 2 : 1);
+  if (biomeOf(nr) === 1 && nr % 2 === 0) c += 1;
+  if (S.asc >= 10 && nr % 5 === 0) c += 1;
+  return c;
+}
+const sneakCost = () => has("cloak") ? 1 : Math.max(1, 3 - (S.hero === "rogue" ? 1 : 0) - (has("boots") ? 1 : 0));
+
+function spendOil(n) {
+  if (n <= 0) return "";
+  if (has("blood")) { hurt(n, "the Blood Wick"); return `The wick drinks blood: <span class="dmg">−${n}</span>.`; }
+  const short = Math.max(0, n - S.oil);
+  S.oil = Math.max(0, S.oil - n);
+  if (short > 0) { hurt(2 * short, "the dark"); return `The dark bites: <span class="dmg">−${2 * short}</span>.`; }
+  return "";
+}
+function hurt(n, by) { if (n <= 0) return; S.hp -= n; if (by) S.killer = by; fx("hurt"); }
+function heal(n) { const h = Math.max(0, Math.min(n, S.maxHp - S.hp)); S.hp += h; if (h) fx("heal"); return h; }
+function addGold(g) { S.gold += g; if (g > 0) fx("gold"); return g; }
+function checkDeath() {
+  if (S.hp > 0) return false;
+  if (has("feather") && !S.revived) { S.revived = true; S.hp = 8; say("<b>The Ember Feather flares. You rise again.</b>"); fx("relic"); return false; }
+  S.hp = 0; finish(false); return true;
+}
+
+function chooseNode(id) {
+  if (S.phase !== "map" || !reachable().includes(id)) return;
+  const n = node(id), parts = [];
+  parts.push(spendOil(stepCost()));
+  if (S.jump) { S.jump = false; hurt(6, "the fall"); parts.push(`You land hard: <span class="dmg">−6</span>.`); }
+  if (S.poison > 0) { S.poison--; hurt(1, "poison"); parts.push(`Poison <span class="dmg">−1</span>.`); }
+  if (biomeOf(n.row) === 2 && R() < 0.25) { S.poison += 1; parts.push("Spores drift down. Poison 1."); }
+  if (has("ledger")) addGold(1);
+  S.pos = id; S.row = n.row; n.visited = true; S.trail.push(id);
+  S.path += nodeLook(n, true)[0][0];
+  n.hide = false;
+  fx("step");
+  if (checkDeath()) return;
+  meta.bestRow = Math.max(meta.bestRow, S.row); saveMeta();
+  enterRoom(n, parts.filter(Boolean).join(" "));
+}
+function enterRoom(n, msg) {
+  S.phase = "room";
+  const t = biomeOf(n.row) + 1;
+  switch (n.type) {
+    case "monster": startFight(n.enc, msg); break;
+    case "elite": startFight(n.enc, msg, { elite: true }); break;
+    case "boss": startFight([n.key], msg, { boss: true }); break;
+    case "chest":
+      if (n.mimic) { startFight(["mimic"], `<b>The chest has teeth.</b> ${msg}`); break; }
+      S.room = { type: "chest", gold: n.gold, item: n.item }; say(`A chest sits in the dust. ${msg}`); break;
+    case "vault": S.room = { type: "vault", gold: 10 + rnd(8) * t }; say(`A sealed vault, half-flooded with old coins. ${msg}`); break;
+    case "trap": { const tr = TRAPS[n.trap]; S.room = { type: "trap", name: tr.name, txt: tr.txt, dmg: tr.base + t, poison: tr.poison || 0, gold: n.gold }; say(`A trap blocks the way. ${msg}`); break; }
+    case "event": S.room = { type: "event", ev: n.ev }; say(`${EVENTS[n.ev].txt} ${msg}`); break;
+    case "fire": S.room = { type: "fire" }; say(`Someone left embers burning. ${msg}`); break;
+    case "shrine": S.room = { type: "shrine" }; say(`An old shrine hums quietly. ${msg}`); break;
+    case "shop": S.room = { type: "shop", stock: makeStock() }; say(`A peddler nods from the shadows. ${msg}`); break;
+  }
+  if (S.phase === "room") { save(); render(); }
+}
+function leaveRoom() {
+  S.phase = "map"; S.room = null;
+  S.st = { burn: 0, stun: 0, weak: 0 }; S.corrode = 0; S.riposte = 0; S.mortify = false;
+  save(); render();
+}
+function makeStock() {
+  const pool = relicPool();
+  const extra = ["bomb", "smoke", "firepot", "knives", "antidote"];
+  const out = [{ kind: "item", id: "potion", price: price(6) }, { kind: "item", id: pick(extra), price: price(6) }, { kind: "item", id: pick(extra), price: price(5) }, { kind: "oil", price: price(4) }];
+  if (pool.length) out.push({ kind: "relic", id: pick(pool), price: price(14) });
+  if (S.poison) out.push({ kind: "cure", price: price(3) });
+  return out;
+}
+
+// =====================================================================
+// Combat
+// =====================================================================
+function makeMonster(key, row, group) {
+  const b = MONSTERS[key], bi = biomeOf(row), start = bi * 5 + 1;
+  let scale = b.boss || b.elite ? 1 : 1 + Math.max(0, row - start) * 0.06;
+  if (!b.boss && !b.elite && b.tier > bi + 1) scale *= 0.8;
+  if (group) scale *= 0.75;
+  if (S.asc >= 1) scale *= 1.1;
+  if (S.asc >= 5 && bi === 2 && !b.boss) scale *= 1.1;
+  if (b.boss && S.asc >= 8) scale *= 1.25;
+  const hp = Math.max(2, Math.round(b.hp * scale));
+  const atk = b.atk + (S.asc >= 2 && b.elite ? 1 : 0) + (!b.elite && !b.boss && row - start >= 4 ? 1 : 0);
+  return { key, tier: b.tier, hp, maxHp: hp, atk, pi: 0, stolen: 0, split: b.split || 0, st: { poison: 0, burn: 0, bleed: 0, stun: 0, weak: 0 } };
+}
+function startFight(keys, msg, flags = {}) {
+  const mons = keys.map(k => makeMonster(k, S.row, keys.length > 1));
+  S.room = { type: "fight", mons, target: 0, fresh: true, loot: 0, elite: !!flags.elite, boss: !!flags.boss, firstStrike: true };
+  S.st = { burn: 0, stun: 0, weak: 0 }; S.corrode = 0; S.riposte = 0; S.skillUsed = false; S.mortify = false; S.strikes = 0;
+  const names = keys.map(k => MONSTERS[k].name);
+  say(`<b>${names.join(" and ")}</b> block${keys.length > 1 ? "" : "s"} the way.${msg ? " " + msg : ""}`);
+}
+function monsterDamage(m, it) {
+  let d = 0;
+  switch (it) {
+    case "atk": d = m.atk; break;
+    case "heavy": d = m.atk * 2; break;
+    case "pierce": d = m.atk + 1; break;
+    case "heal": case "hex": case "healall": d = Math.max(1, m.atk - 2); break;
+    case "poison": case "drain": case "drain2": case "corrode": case "burn": case "stun": d = Math.max(1, m.atk - 1); break;
+    case "steal": d = 1; break;
+  }
+  if (d > 0 && MB(m).dark) d += Math.floor((S.maxOil - S.oil) / 4);
+  if (d > 0 && m.st.weak) d = Math.ceil(d / 2);
+  return d;
+}
+const alive = () => S.room.mons.filter(m => m.hp > 0);
+const target = () => S.room.mons[S.room.target] || S.room.mons[0];
+
+function strike(m, parts) {
+  const b = MB(m);
+  let dmg = atkVal(), note = [];
+  if (S.hero === "rogue" && S.room.firstStrike) { dmg *= 2; note.push("double"); }
+  S.room.firstStrike = false;
+  if (has("glass")) dmg *= 2;
+  if (S.st.weak) { dmg = Math.ceil(dmg / 2); S.st.weak = 0; note.push("weakened"); }
+  if (S.mortify) { dmg *= 3; S.mortify = false; note.push("triple"); }
+  if (S.riposte) { dmg += S.riposte; note.push(`+${S.riposte} riposte`); S.riposte = 0; }
+  if (has("dice")) { const r = 1 + rnd(6); if (r === 1) { dmg = 0; note.push("rolled 1"); } else if (r === 6) { dmg *= 3; note.push("rolled 6"); } }
+  S.strikes++;
+  const it = intentOf(m);
+  if (it === "evade" && !m.st.stun) { parts.push(`You swing at the ${b.name}. It flutters aside.`); return; }
+  const block = (it === "guard" && !m.st.stun ? m.atk + 2 : 0) + (b.armor || 0);
+  const dealt = dmg > 0 ? Math.max(0, dmg - block) + m.st.bleed : 0;
+  m.hp -= dealt;
+  const adds = [];
+  if (dmg > 0) {
+    if (has("serrated")) { m.st.bleed += 1; adds.push("bleed"); }
+    if (has("venom")) { m.st.poison += 1; adds.push("poison"); }
+    if (has("pommel") && S.strikes % 3 === 0) { m.st.stun = 1; adds.push("stunned"); }
+  }
+  parts.push(`You strike the ${b.name}: <span class="dmg">${dealt}</span>${note.length ? ` (${note.join(", ")})` : ""}${block && dmg ? `, ${Math.min(dmg, block)} blocked` : ""}${adds.length ? `, ${adds.join(", ")}` : ""}.`);
+  fx(dealt ? "hit" : "block");
+}
+
+function act(kind, arg) {
+  const room = S.room; if (!room || room.type !== "fight") return;
+  const m = target(), parts = [];
+  if (S.st.stun && kind !== "recover") return;
+  let guarding = false;
+  switch (kind) {
+    case "sneak": {
+      if (!room.fresh || room.boss) return;
+      parts.push("You slip past while they look the other way.", spendOil(sneakCost()));
+      if (has("cloak")) parts.push(`You lift <span class="gold">${addGold(3)} gold</span> on the way.`);
+      say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
+    }
+    case "flee": {
+      if (room.boss) return;
+      const raw = Math.max(0, ...alive().map(x => Math.ceil(monsterDamage(x, intentOf(x)) / 2)));
+      const taken = Math.max(0, raw - defVal());
+      hurt(taken, "a parting blow"); parts.push(`You run. A parting blow: <span class="dmg">−${taken}</span>.`, spendOil(2));
+      say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
+    }
+    case "smoke": if (room.boss) return; useItem("smoke"); say("Smoke fills the corridor. You slip away."); return leaveRoom();
+    case "recover": S.st.stun = 0; parts.push("You shake off the daze."); break;
+    case "strike": strike(m, parts); break;
+    case "guard": if (has("glass")) return; guarding = true; parts.push("You raise your guard."); break;
+    case "item": if (!useCombatItem(arg, m, parts)) return; break;
+    case "skill": {
+      const r = useSkill(m, parts); if (r === null) return;
+      if (r === "free") { room.fresh = false; return afterPlayer(parts, false, true); }
+      break;
+    }
+    default: return;
+  }
+  room.fresh = false;
+  afterPlayer(parts, guarding, false);
+}
+function useCombatItem(id, m, parts) {
+  if (!S.items.includes(id) || id === "smoke") return false;
+  useItem(id);
+  if (id === "potion") parts.push(`You drink: <span class="heal">+${heal(pot(8))}</span>.`);
+  if (id === "bomb") { const d = pot(has("satchel") ? 12 : 8); alive().forEach(x => { x.hp -= d; if (has("tinder")) x.st.burn += 3; }); parts.push(`The bomb bursts: <span class="dmg">${d}</span> to everything${has("tinder") ? ", and it all burns" : ""}.`); fx("hit"); }
+  if (id === "firepot") { m.st.burn += pot(4); parts.push(`The ${MB(m).name} catches fire: burn ${pot(4)}.`); }
+  if (id === "knives") { m.hp -= pot(4); m.st.bleed += 2; parts.push(`Knives find the ${MB(m).name}: <span class="dmg">${pot(4)}</span>, bleed 2.`); fx("hit"); }
+  if (id === "antidote") { S.poison = 0; S.st.burn = 0; parts.push(`The antidote clears your blood: <span class="heal">+${heal(pot(3))}</span>.`); }
+  return true;
+}
+function useSkill(m, parts) {
+  const sk = SKILLS[HEROES[S.hero].skill];
+  if (sk.once && S.skillUsed) return null;
+  switch (HEROES[S.hero].skill) {
+    case "bash": { const d = 2 + defVal() * 2; m.hp -= d; m.st.stun = 1; parts.push(`Shield bash: <span class="dmg">${d}</span>, the ${MB(m).name} reels.`); fx("hit"); break; }
+    case "cheap": { const d = atkVal() + m.st.bleed; m.hp -= d; m.st.bleed += 2; parts.push(`Cheap shot: <span class="dmg">${d}</span>, bleed 2.`); fx("hit"); break; }
+    case "flare": { if (!has("blood") && S.oil < 2) return null; parts.push(spendOil(2) || "You pour oil on the wick."); alive().forEach(x => x.st.burn += 4); parts.push("Flame washes over every enemy: burn 4."); break; }
+    case "brew": { if (S.items.length >= cap()) return null; const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(`You brew a ${ITEMS[it].name.toLowerCase()}.`); break; }
+    case "mortify": { hurt(3, "your own penance"); S.mortify = true; parts.push(`You bleed for strength: <span class="dmg">−3</span>. Your next strike is tripled.`); break; }
+  }
+  S.skillUsed = true;
+  return sk.free ? "free" : "turn";
+}
+
+function reap(parts) {
+  const room = S.room, out = [];
+  for (const m of room.mons) {
+    if (m.hp > 0) { out.push(m); continue; }
+    const b = MB(m);
+    if (m.split > 0) {
+      const hp = Math.max(2, Math.ceil(m.maxHp / 2));
+      for (let i = 0; i < 2; i++) out.push({ ...m, hp, maxHp: hp, split: 0, pi: 0, stolen: 0, st: { poison: 0, burn: 0, bleed: 0, stun: 0, weak: 0 } });
+      parts.push(`The ${b.name} splits in two.`);
+      if (m.stolen) room.loot += m.stolen;
+      continue;
+    }
+    S.kills++; meta.kills[m.key] = (meta.kills[m.key] || 0) + 1;
+    room.loot += goldMul(2 + b.tier * 2 + rnd(3 + b.tier * 2)) + m.stolen;
+    parts.push(`<b>${b.name} falls.</b>`);
+    if (has("fang")) { const h = heal(2); if (h) parts.push(`<span class="heal">+${h}</span>.`); }
+    if (S.kills % 4 === 0) { S.atk++; parts.push("<b>Battle-hardened: +1 attack.</b>"); }
+  }
+  room.mons = out;
+  if (room.target >= out.length) room.target = 0;
+}
+function afterPlayer(parts, guarding, free) {
+  reap(parts);
+  if (!S.room.mons.length) return winFight(parts);
+  if (!free) {
+    for (const m of [...S.room.mons]) { if (m.hp > 0) monsterAct(m, guarding, parts); }
+    // End of round: statuses tick.
+    if (S.poison > 0) { S.poison--; hurt(1, "poison"); parts.push(`Poison <span class="dmg">−1</span>.`); }
+    if (S.st.burn > 0) { S.st.burn--; hurt(2, "fire"); parts.push(`You burn: <span class="dmg">−2</span>.`); }
+    for (const m of S.room.mons) {
+      if (m.st.poison > 0) { m.st.poison--; m.hp -= 1; }
+      if (m.st.burn > 0) { m.st.burn--; m.hp -= 2; }
+      if (m.st.bleed > 0) m.st.bleed--;
+    }
+    jolt();
+  }
+  say(parts.filter(Boolean).join(" "));
+  if (checkDeath()) return;
+  const more = []; reap(more); if (more.length) say(more.join(" "));
+  if (!S.room.mons.length) return winFight([]);
+  save(); render();
+}
+function monsterAct(m, guarding, parts) {
+  const b = MB(m);
+  if (m.st.stun) { m.st.stun = 0; parts.push(`The ${b.name} is stunned.`); return; }
+  const it = intentOf(m), raw = monsterDamage(m, it);
+  m.st.weak = 0;
+  if (raw > 0) {
+    let taken, blocked = 0;
+    if (it === "pierce") taken = raw;
+    else {
+      const shield = defVal() + (guarding ? 2 + defVal() * 2 : 0);
+      blocked = Math.min(raw, shield); taken = raw - blocked;
+      if (guarding && has("riposte") && blocked) S.riposte += blocked;
+    }
+    hurt(taken, b.name); if (!taken) fx("block");
+    parts.push(`${b.name}: <span class="dmg">−${taken}</span>${blocked ? `, ${blocked} blocked` : ""}.`);
+    if (guarding && has("briar")) { m.hp -= 2; parts.push(`Thorns: <span class="dmg">2</span>.`); }
+  }
+  switch (it) {
+    case "charge": parts.push(`The ${b.name} winds up.`); break;
+    case "guard": break;
+    case "heal": m.hp = Math.min(m.maxHp, m.hp + healAmt(m)); parts.push(`It mends <span class="heal">+${healAmt(m)}</span>.`); break;
+    case "healall": S.room.mons.forEach(x => { if (x.hp > 0) x.hp = Math.min(x.maxHp, x.hp + healAmt(m)); }); parts.push(`The ${b.name} rallies its kin.`); break;
+    case "poison": S.poison += 2 + (S.asc >= 9 ? 1 : 0); parts.push("You are poisoned."); break;
+    case "drain": parts.push(spendOil(1) || `Your flame gutters: <span class="gold">−1 oil</span>.`); break;
+    case "drain2": parts.push(spendOil(2) || `It gulps your light: <span class="gold">−2 oil</span>.`); break;
+    case "steal": { const g = stealAmt(m); S.gold -= g; m.stolen += g; if (g) parts.push(`It pockets <span class="gold">${g} gold</span>.`); break; }
+    case "corrode": S.corrode++; parts.push("Your armour pits and flakes."); break;
+    case "hex": S.st.weak = 1; parts.push("A curse settles on your arm."); break;
+    case "burn": S.st.burn += 2; parts.push("You catch fire."); break;
+    case "stun": if (!has("salts")) { S.st.stun = 1; parts.push("<b>You are stunned.</b>"); } break;
+    case "summon": if (S.room.mons.filter(x => x.hp > 0).length < 3) { S.room.mons.push(makeMonster(b.summon, S.row, true)); parts.push(`A ${MONSTERS[b.summon].name.toLowerCase()} answers the call.`); } break;
+  }
+  m.pi++;
+}
+function winFight(parts) {
+  const room = S.room;
+  if (room.boss) { addGold(30); say(parts.concat("<b>The deep falls silent.</b>").join(" ")); return finish(true); }
+  addGold(room.loot);
+  parts.push(`<span class="gold">+${room.loot} gold</span>.`);
+  if (!room.elite && R() < 0.2) {
+    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(`You find a ${ITEMS[it].name.toLowerCase()}.`); }
+    else if (S.hero === "penitent") { addGold(5); parts.push(`You find <span class="gold">5 more gold</span>.`); }
+  }
+  say(parts.filter(Boolean).join(" "));
+  if (room.elite) return offerRelics(3);
+  leaveRoom();
+}
+function offerRelics(n) {
+  const pool = relicPool(), out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(rnd(pool.length), 1)[0]);
+  if (!out.length) return leaveRoom();
+  S.phase = "relic"; S.relicOpts = out; save(); render();
+}
+function pickRelic(r) {
+  if (S.phase !== "relic" || !S.relicOpts.includes(r)) return;
+  gainRelic(r); say(`You take the <b>${RELICS[r].name}</b>.`);
+  S.relicOpts = null; leaveRoom();
+}
+function gainRelic(r, quiet) {
+  S.relics.push(r); meta.relicsSeen[r] = 1; saveMeta();
+  if (r === "flask") { S.maxOil += 4; S.oil = S.maxOil; }
+  if (r === "heart") { S.maxHp += 6; heal(6); }
+  if (!quiet) fx("relic");
+}
+function useItem(id) { const i = S.items.indexOf(id); if (i >= 0) S.items.splice(i, 1); }
+
+// =====================================================================
+// Non-combat rooms
+// =====================================================================
+function roomAction(a, arg) {
+  const r = S.room; if (!r) return;
+  if (a === "leave") { say("You move on."); return leaveRoom(); }
+  if (r.type === "event") return eventAction(a);
+  if (r.type === "trap") {
+    if (a === "endure") {
+      const taken = Math.max(1, r.dmg - Math.floor(defVal() / 2)); hurt(taken, r.name);
+      if (r.poison) S.poison += r.poison;
+      const g = addGold(goldMul(r.gold));
+      say(`You push through: <span class="dmg">−${taken}</span>${r.poison ? ", poisoned" : ""}. Behind it, <span class="gold">${g} gold</span>.`);
+      if (checkDeath()) return; return leaveRoom();
+    }
+    if (a === "around") { say(["You take the long way round.", spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom(); }
+  }
+  if (r.type === "chest" && a === "open") {
+    const g = addGold(goldMul(r.gold)); let extra = "";
+    if (r.item) { if (S.items.length < cap()) { S.items.push(r.item); extra = `, and a ${ITEMS[r.item].name.toLowerCase()}`; } else extra = `. No room for the ${ITEMS[r.item].name.toLowerCase()}`; }
+    say(`Inside: <span class="gold">${g} gold</span>${extra}.`); return leaveRoom();
+  }
+  if (r.type === "vault" && a === "open") { const g = addGold(goldMul(r.gold)); say(`You fill your pockets: <span class="gold">${g} gold</span>. Something else glints in the water.`); return offerRelics(3); }
+  if (r.type === "fire") {
+    if (a === "rest") say(`You rest by the fire: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. The poison sweats out.`);
+    else if (a === "refill") { const o = Math.min(5, S.maxOil - S.oil); S.oil += o; say(`You refill the lantern from the embers: <span class="gold">+${o} oil</span>.`); }
+    else return;
+    S.poison = 0; return leaveRoom();
+  }
+  if (r.type === "shrine") {
+    if (a === "might") { S.atk += 1; S.maxHp -= 3; S.hp = Math.min(S.hp, S.maxHp); say("The shrine takes blood and gives strength: <b>+1 attack</b>, −3 max health."); }
+    else if (a === "ward") { S.def += 1; S.maxOil -= 3; S.oil = Math.min(S.oil, S.maxOil); say("The shrine takes light and gives stone: <b>+1 block</b>, −3 max oil."); }
+    else if (a === "vigor") { S.maxHp += 4; S.hp += 4; say(`The shrine warms you: <span class="heal">+4 max health</span>.`); }
+    else return;
+    fx("relic"); return leaveRoom();
+  }
+  if (r.type === "shop" && a === "buy") {
+    const s = r.stock[arg]; if (!s || s.sold || S.gold < s.price) return;
+    if (s.kind === "item" && S.items.length >= cap()) { say(cap() ? `Your pack holds ${cap()} things. Use one first.` : "The Penitent carries nothing."); return render(); }
+    if (s.kind === "oil" && S.oil >= S.maxOil) { say("Your lantern is already full."); return render(); }
+    if (s.kind === "item") S.items.push(s.id);
+    if (s.kind === "oil") S.oil = Math.min(S.maxOil, S.oil + 5);
+    if (s.kind === "relic") gainRelic(s.id);
+    if (s.kind === "cure") S.poison = 0;
+    S.gold -= s.price; s.sold = true; say("The peddler pockets your coins."); fx("gold");
+    save(); render();
+  }
+}
+function eventAction(id) {
+  const ev = S.room.ev, opt = EVENTS[ev].opts.find(o => o.id === id);
+  if (!opt || (opt.need && !opt.need())) return;
+  const coin = R() < 0.5;
+  switch (ev + ":" + id) {
+    case "cell:pick": {
+      const m = spendOil(2); if (checkDeath()) return;
+      const roll = rnd(3);
+      if (roll === 0) { say(`The prisoner presses a relic into your hand and runs. ${m}`); return offerRelics(2); }
+      if (roll === 1) { addGold(goldMul(8)); if (S.items.length < cap()) S.items.push("potion"); say(`The prisoner thanks you with gold and a draught. ${m}`); return leaveRoom(); }
+      startFight([pick(ENC[biomeOf(S.row) + 1].filter(e => e.length === 1))[0]], `The prisoner was never human. ${m}`);
+      save(); return render();
+    }
+    case "well:drink":
+      if (coin) say(`The water is sweet: <span class="heal">+${heal(S.maxHp)}</span>.`); else { S.poison += 4; say("The water is foul. Poison 4."); }
+      return leaveRoom();
+    case "well:toss": S.gold -= 5; S.maxOil += 2; S.oil = Math.min(S.maxOil, S.oil + 2); say(`The well glows faintly. <span class="gold">+2 max oil</span>.`); return leaveRoom();
+    case "stair:jump": S.jump = true; say("You look over the edge. Choose a room two floors down."); return leaveRoom();
+    case "stair:climb": say(["You climb down slowly.", spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
+    case "ghost:fill": hurt(5, "the ghost's bargain"); S.oil = S.maxOil; say(`The ghost fills your lamp. <span class="dmg">−5</span>.`); if (checkDeath()) return; return leaveRoom();
+    case "ghost:warm": { const m = spendOil(4); say(`Warmth floods back: <span class="heal">+${heal(10)}</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
+    case "dice:bet": if (coin) { addGold(10); say(`Sixes. <span class="gold">+10 gold</span>.`); } else { S.gold -= 10; say(`Snake eyes. <span class="dmg">−10 gold</span>.`); } return leaveRoom();
+    case "dice:blood": hurt(3, "a bad throw"); if (coin) { S.atk++; say(`You win the throw. <b>+1 attack</b>. <span class="dmg">−3</span>.`); } else say(`You lose the throw. <span class="dmg">−3</span>.`); if (checkDeath()) return; return leaveRoom();
+    case "armory:blade": S.atk += 2; S.def -= 1; say("You take the heavy blade. <b>+2 attack</b>, −1 block."); return leaveRoom();
+    case "armory:shield": S.def += 2; S.atk -= 1; say("You take the tower shield. <b>+2 block</b>, −1 attack."); return leaveRoom();
+    case "altar:swap": { const r = S.relics.pop(); say(`The altar takes the ${RELICS[r].name}.`); return offerRelics(3); }
+    case "altar:tithe": S.gold -= 10; S.poison = 0; S.maxHp += 3; S.hp += 3; say(`The bones rattle, satisfied. <span class="heal">+3 max health</span>.`); return leaveRoom();
+    case "giant:rob":
+      if (R() < 0.6) { const g = addGold(goldMul(20 + rnd(15))); say(`It snores on. You take <span class="gold">${g} gold</span>.`); return leaveRoom(); }
+      startFight(["ogre"], "<b>One eye opens.</b>", { elite: true }); S.room.mons[0].hp = S.room.mons[0].maxHp = Math.round(S.room.mons[0].maxHp * 1.2);
+      save(); return render();
+    case "shrooms:eat": {
+      const r = rnd(3);
+      if (r === 0) { S.maxHp += 3; heal(3); say(`Delicious. <span class="heal">+3 max health</span>.`); }
+      else if (r === 1) { S.poison += 3; say("Your mouth goes numb. Poison 3."); }
+      else { S.atk++; say("Your blood runs hot. <b>+1 attack</b>."); }
+      return leaveRoom();
+    }
+    case "shrooms:dry": S.items.push("antidote"); say("You dry the caps into an antidote."); return leaveRoom();
+    case "oracle:reveal": S.gold -= 5; Object.values(S.map.nodes).forEach(n => n.hide = false); say("She names every room below. The map is clear."); return leaveRoom();
+    case "oracle:fore": S.gold -= 12; S.foresight = true; say("Your eyes cloud, then clear. You see two moves ahead."); fx("relic"); return leaveRoom();
+  }
+}
+
+function finish(won) {
+  S.phase = "over"; S.won = won;
+  const mult = 1 + 0.1 * S.asc;
+  S.score = Math.round((S.row * 10 + S.gold + S.kills * 2 + (won ? 100 : 0)) * mult);
+  const embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * mult);
+  meta.embers += embers;
+  meta.bestScore = Math.max(meta.bestScore, S.score);
+  const notes = [];
+  if (won) {
+    meta.wins++;
+    if (!S.daily && S.asc === meta.ascMax && meta.ascMax < 10) { meta.ascMax++; notes.push(`Ascension ${meta.ascMax} unlocked: ${ASC[meta.ascMax]}`); }
+  }
+  if (S.daily && !meta.daily[S.daily]) meta.daily[S.daily] = { score: S.score, row: S.row, won, hero: S.hero };
+  meta.history.unshift({ d: today(), hero: S.hero, asc: S.asc, row: S.row, won, score: S.score, daily: S.daily, relics: S.relics.slice(), killer: won ? "" : S.killer, boss: S.boss });
+  meta.history = meta.history.slice(0, 20);
+  saveMeta(); store.del(RUN);
+  fx(won ? "win" : "die");
+  lastOver = { embers, notes };
+  screen = "over";
+  render();
+}
+
+// =====================================================================
+// Rendering
+// =====================================================================
+const glyph = (g, col, cls = "g") => `<span class="${cls}" style="color:${col}">${g}</span>`;
+function cells(v, max, n = 12) {
+  const on = Math.round(clamp(v / max, 0, 1) * n);
+  return Array.from({ length: n }, (_, i) => `<i class="${i < on ? "on" : ""}"></i>`).join("");
+}
+let keyN = 0; const K = () => ++keyN;
+function cmd(act, name, desc, o = {}) {
+  const k = K();
+  return `<button class="cmd ${o.hot ? "hot" : ""} ${o.cls || ""}" data-act="${act}" ${o.arg !== undefined ? `data-arg="${o.arg}"` : ""} data-k="${k}" ${o.off ? "disabled" : ""}><kbd>${k}</kbd><span class="cn">${name}</span><span class="cd">${desc}</span></button>`;
+}
+function nodeLook(n, real) {
+  if (!real && n.hide && !has("eye") && !n.visited) return ["+", "#c89b4a", "Shut door", "Anything could be behind it."];
+  switch (n.type) {
+    case "monster": { const b = MONSTERS[n.enc[0]]; return [b.g + (n.enc.length > 1 ? "+" : ""), b.col, n.enc.map(k => MONSTERS[k].name).join(" and "), "A fight."]; }
+    case "elite": { const b = MONSTERS[n.enc[0]]; return [b.g, b.col, b.name, "Elite fight. Drops a relic."]; }
+    case "boss": { const b = MONSTERS[n.key]; return [b.g, b.col, b.name, "The bottom of the Deep."]; }
+    case "trap": return ["^", "#e0493c", TRAPS[n.trap].name, "A trap: take damage for gold, or pay oil to go round."];
+    case "chest": return ["$", "#ffad42", "Chest", "Gold, maybe an item."];
+    case "vault": return ["%", "#ffad42", "Flooded Vault", "Gold and a relic."];
+    case "event": return ["?", "#c3a8f0", EVENTS[n.ev].name, "A choice."];
+    case "fire": return ["¤", "#ff8a3d", "Campfire", "Rest or refuel."];
+    case "shrine": return ["_", "#8cc6dc", "Shrine", "Trade health or oil for power."];
+    case "shop": return ["P", "#d9b44a", "Peddler", "Buy items, oil and relics."];
+  }
+  return ["?", "#888", "", ""];
+}
+const rowY = r => 26 + (r - 1) * ROWH;
+
+function renderMap() {
+  const reach = reachable(), H = rowY(ROWS) + 34;
+  const trodPairs = new Set(); for (let i = 1; i < S.trail.length; i++) trodPairs.add(S.trail[i - 1] + ">" + S.trail[i]);
+  const cur = S.pos;
+  const nodesArr = Object.values(S.map.nodes);
+  const x = n => ((n.lane + 0.5) / LANES) * 100;
+  let lines = "";
+  for (const n of nodesArr) for (const id of n.next) {
+    const m = node(id);
+    const cls = trodPairs.has(n.id + ">" + id) ? "trod" : (n.id === cur && !S.jump && reach.includes(id)) ? "open" : "";
+    lines += `<line x1="${x(n)}" y1="${rowY(n.row)}" x2="${x(m)}" y2="${rowY(m.row)}" class="${cls}"/>`;
+  }
+  const order = [...reach].sort((a, b) => node(a).lane - node(b).lane);
+  let html = "";
+  for (const n of nodesArr) {
+    const [g, col] = nodeLook(n);
+    const ri = order.indexOf(n.id);
+    const cls = ["node", n.type === "boss" ? "boss" : "", n.type === "elite" && !(n.hide && !has("eye")) ? "elite" : "", ri >= 0 ? "reach" : "", n.visited ? "visited" : "", n.id === cur ? "cur" : ""].join(" ");
+    html += `<button class="${cls}" data-node="${n.id}" style="left:${x(n)}%;top:${rowY(n.row)}px;color:${col}" ${ri >= 0 ? `data-k="${ri + 1}"` : ""} aria-label="${nodeLook(n)[2]}">${n.id === cur ? "@" : g}${ri >= 0 && ri < 9 ? `<kbd>${ri + 1}</kbd>` : ""}</button>`;
+  }
+  let labels = "";
+  for (let r = 1; r <= ROWS; r++) labels += `<span class="rowlbl ${r === S.row ? "now" : ""}" style="top:${rowY(r)}px">${r}</span>`;
+  BIOMES.forEach((b, i) => { labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 25}px;color:${b.col}"><span>${b.name}</span></div>`; });
+  const nb = BIOMES[biomeOf(Math.min(ROWS, S.row + 1))];
+  $("stage").className = "stage";
+  $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? "Jump: pick a room two floors down" : S.pos ? "Pick the next room" : "Pick your first room"}</span><span>next: ${stepCost()} oil</span></div>
+    <div class="mapwrap" id="mapwrap"><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${lines}</svg>${labels}${html}</div></div>
+    <div class="passive">${nb.name}: ${nb.rule}</div>`;
+  const w = $("mapwrap");
+  w.style.scrollBehavior = "auto";
+  w.scrollTop = Math.max(0, rowY(Math.max(1, S.row)) - w.clientHeight * 0.3);
+  w.style.scrollBehavior = "";
+}
+
+function renderFight() {
+  const room = S.room, boss = room.boss;
+  const statusChips = st => [st.poison ? `<span class="chip" style="color:#9fd35f">poison ${st.poison}</span>` : "", st.burn ? `<span class="chip" style="color:#ef6b3a">burn ${st.burn}</span>` : "", st.bleed ? `<span class="chip" style="color:#e0493c">bleed ${st.bleed}</span>` : "", st.stun ? `<span class="chip" style="color:#8cc6dc">stunned</span>` : "", st.weak ? `<span class="chip" style="color:#c3a8f0">weak</span>` : ""].join("");
+  const foes = room.mons.map((m, i) => {
+    const b = MB(m), it = intentOf(m), [lbl, f] = INTENTS[it];
+    const then = S.foresight ? `<span class="then"> · then ${INTENTS[intentOf(m, 1)][0].toLowerCase()}</span>` : "";
+    const line = m.st.stun ? `<span class="lbl">Next</span>stunned, does nothing` : `<span class="lbl">Next</span>${lbl}: ${f(monsterDamage(m, it), m)}${then}`;
+    const pas = [b.armor ? `armour ${b.armor}` : "", b.dark ? "hungry for dark" : "", m.split ? "splits" : "", m.stolen ? `holds ${m.stolen} of your gold` : ""].filter(Boolean);
+    return `<button class="foe ${i === room.target && room.mons.length > 1 ? "sel" : ""}" data-target="${i}">${glyph(b.g, b.col)}<span>
+      <span class="nm"><b>${b.name}</b><span class="v">${Math.max(0, m.hp)}/${m.maxHp}</span></span>
+      <span class="cells">${cells(m.hp, m.maxHp, 14)}</span>
+      <span class="it">${line}</span>
+      <span class="sts">${statusChips(m.st)}${pas.map(p => `<span class="chip" style="color:var(--frost)">${p}</span>`).join("")}</span></span></button>`;
+  }).join("");
+  const t = target(), sd0 = atkVal() * (S.hero === "rogue" && room.firstStrike ? 2 : 1) * (has("glass") ? 2 : 1);
+  const sd = (S.st.weak ? Math.ceil(sd0 / 2) : sd0) * (S.mortify ? 3 : 1) + S.riposte;
+  const sk = SKILLS[HEROES[S.hero].skill];
+  const tIt = intentOf(t);
+  const heavyComing = alive().some(m => !m.st.stun && intentOf(m) === "heavy");
+  let cmds = "";
+  if (S.st.stun) cmds = cmd("recover", "Shake it off", "you are stunned this turn", { hot: true });
+  else {
+    cmds += cmd("strike", `Strike${room.mons.length > 1 ? ` the ${MB(t).name}` : ""}`, `deal ${sd}${has("dice") ? " (roll)" : ""}${t.st.bleed ? ` +${t.st.bleed} bleed` : ""}`, { hot: !heavyComing && tIt !== "evade" });
+    cmds += cmd("guard", "Guard", has("glass") ? "the Glass Sword forbids it" : `block ${2 + defVal() * 3} per hit`, { hot: heavyComing, off: has("glass") });
+    cmds += cmd("skill", sk.name, sk.d(), { cls: "skill", off: (sk.once && S.skillUsed) || (HEROES[S.hero].skill === "brew" && S.items.length >= cap()) || (HEROES[S.hero].skill === "flare" && S.oil < 2 && !has("blood")) });
+    for (const id of [...new Set(S.items)]) if (id !== "smoke") cmds += cmd("item", `Use ${ITEMS[id].name.toLowerCase()}`, ITEMS[id].txt, { arg: id });
+    if (S.items.includes("smoke") && !boss) cmds += cmd("smoke", "Throw smoke", "escape free");
+    if (room.fresh && !boss) cmds += cmd("sneak", "Sneak past", `${sneakCost()} ${has("blood") ? "health" : "oil"}, no fight, no reward`);
+    if (!boss) cmds += cmd("flee", "Flee", "2 oil, take a parting hit");
+  }
+  const pass = [S.corrode ? `Block corroded by ${S.corrode}.` : "", S.st.weak ? "You are weakened: next strike halved." : "", S.riposte ? `Riposte ready: +${S.riposte}.` : "", S.mortify ? "Mortified: next strike tripled." : "", room.mons.length > 1 ? "Tap an enemy to target it." : ""].filter(Boolean);
+  $("stage").className = "stage";
+  $("stage").innerHTML = `<div class="frame ${room.elite ? "elite" : ""} ${boss ? "boss" : ""}"><div class="foes">${foes}</div>${pass.length ? `<div class="passive">${pass.join(" ")}</div>` : ""}<div class="cmds">${cmds}</div></div>`;
+}
+
+function renderRoom() {
+  const r = S.room;
+  let g, col, name, body, acts = "";
+  if (r.type === "trap") {
+    [g, col, name] = ["^", "#e0493c", r.name];
+    body = `${r.txt} Push through and take <b>${Math.max(1, r.dmg - Math.floor(defVal() / 2))} damage</b>${r.poison ? " and poison" : ""}, and pick up the gold someone dropped. Or find a way round.`;
+    acts = cmd("endure", "Push through", "lose health, gain gold", { hot: true }) + cmd("around", "Go around", `2 ${has("blood") ? "health" : "oil"}`);
+  } else if (r.type === "chest") {
+    [g, col, name, body] = ["$", "#ffad42", "Chest", "Old iron, no lock. It looks like an ordinary chest."];
+    acts = cmd("open", "Open it", "take what's inside", { hot: true });
+  } else if (r.type === "vault") {
+    [g, col, name, body] = ["%", "#ffad42", "Flooded Vault", "Coins under black water, and something older beneath them."];
+    acts = cmd("open", "Wade in", "gold and a relic", { hot: true });
+  } else if (r.type === "fire") {
+    [g, col, name, body] = ["¤", "#ff8a3d", "Campfire", "The embers are still warm. Either choice cures poison."];
+    acts = cmd("rest", "Rest", `heal up to ${S.asc >= 4 ? 7 : 10}`, { hot: S.hp < S.maxHp * 0.6 }) + cmd("refill", "Refuel", "up to 5 oil", { hot: S.oil < S.maxOil * 0.5 });
+  } else if (r.type === "shrine") {
+    [g, col, name, body] = ["_", "#8cc6dc", "Shrine", "Three offerings are carved into the stone. Choose one."];
+    acts = cmd("might", "Blood", "+1 attack, −3 max hp") + cmd("ward", "Light", "+1 block, −3 max oil") + cmd("vigor", "Prayer", "+4 max hp");
+  } else if (r.type === "shop") {
+    [g, col, name, body] = ["P", "#d9b44a", "Peddler", `You have <b class="gold">${S.gold} gold</b>.${cap() ? "" : " The Penitent carries no items."}`];
+    acts = r.stock.map((s, i) => {
+      const label = s.kind === "item" ? ITEMS[s.id].name : s.kind === "oil" ? "Flask of oil" : s.kind === "cure" ? "Cure poison" : RELICS[s.id].name;
+      const d = s.kind === "item" ? ITEMS[s.id].txt : s.kind === "oil" ? "+5 oil" : s.kind === "cure" ? "clear all poison" : RELICS[s.id].txt;
+      return cmd("buy", `${label} <span class="gold">${s.price}g</span>`, s.sold ? "sold" : d, { arg: i, off: s.sold || S.gold < s.price || (s.kind === "item" && !cap()) });
+    }).join("") + cmd("leave", "Move on", "back to the map");
+  } else if (r.type === "event") {
+    const ev = EVENTS[r.ev];
+    [g, col, name, body] = ["?", "#c3a8f0", ev.name, ev.txt];
+    acts = ev.opts.map(o => cmd(o.id, o.n, o.d, { off: o.need && !o.need() })).join("") + cmd("leave", "Walk away", "nothing happens");
+  }
+  $("stage").className = "stage center";
+  $("stage").innerHTML = `<div class="frame"><div class="fhead">${glyph(g, col)}<div><h2>${name}</h2></div></div><p class="fbody">${body}</p><div class="cmds">${acts}</div></div>`;
+}
+
+function render() {
+  if (!S) return;
+  keyN = 0;
+  const b = BIOMES[biomeOf(Math.max(1, S.row))];
+  $("where").innerHTML = S.row ? `floor <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `the stairs${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
+  $("hpCells").innerHTML = cells(S.hp, S.maxHp);
+  $("hpTxt").textContent = `${Math.max(0, S.hp)}/${S.maxHp}`;
+  $("oilCells").innerHTML = cells(S.oil, S.maxOil);
+  $("oilTxt").textContent = `${S.oil}/${S.maxOil}`;
+  const st = [S.poison ? `<span class="chip" style="color:#9fd35f">poison ${S.poison}</span>` : "", S.st.burn ? `<span class="chip" style="color:#ef6b3a">burn ${S.st.burn}</span>` : "", S.st.stun ? `<span class="chip" style="color:#8cc6dc">stunned</span>` : "", S.st.weak ? `<span class="chip" style="color:#c3a8f0">weak</span>` : ""].join("");
+  $("line2").innerHTML = `<span>atk <b>${atkVal()}</b></span><span>block <b>${defVal()}</b></span><span>gold <b class="gold">${S.gold}</b></span><span style="color:${HEROES[S.hero].col}">@ ${HEROES[S.hero].name}</span>${st}`;
+  document.documentElement.style.setProperty("--light", `${38 + (has("blood") ? 1 : S.oil / S.maxOil) * 48}%`);
+  if (S.phase === "map" || S.phase === "relic" || S.phase === "over") renderMap();
+  else if (S.room && S.room.type === "fight") renderFight();
+  else if (S.room) renderRoom();
+  $("log").innerHTML = S.msgs.map(m => `<div>${m}</div>`).join("");
+  const items = Array.from({ length: cap() }, (_, i) => {
+    const id = S.items[i]; if (!id) return `<span class="empty">· empty</span>`;
+    return `<button data-tip="item:${id}"><span class="pg" style="color:${ITEMS[id].col}">${ITEMS[id].g}</span>${ITEMS[id].name}</button>`;
+  }).join("");
+  const relics = S.relics.map(r => `<button data-tip="relic:${r}"><span class="pg" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span>${RELICS[r].name}</button>`).join("");
+  $("pack").innerHTML = `${cap() ? `<span class="k">Pack</span>${items}` : ""}${relics ? `<span class="k">Relics</span>${relics}` : ""}<span class="k">Skill</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>`;
+  if (S.phase === "relic") screen = "relic";
+  renderOverlay();
+  flushFx();
+}
+function jolt() { const e = $("stage"); e.classList.remove("jolt"); void e.offsetWidth; e.classList.add("jolt"); }
+
+// ---------- Overlay screens ----------
+function heroOk(k) { return !HEROES[k].unlock || owned(HEROES[k].unlock); }
+function dailyHero(d) { const ks = Object.keys(HEROES); return ks[hashStr("hero:" + d) % ks.length]; }
+function renderOverlay() {
+  const ov = $("overlay");
+  if (screen === "none" || (S && S.phase !== "over" && S.phase !== "relic" && screen === "relic")) { ov.hidden = true; return; }
+  keyN = 0;
+  let h = "";
+  if (screen === "title") h = titleHTML();
+  else if (screen === "heroes") h = heroesHTML();
+  else if (screen === "unlocks") h = unlocksHTML();
+  else if (screen === "codex") h = codexHTML();
+  else if (screen === "relic") h = relicHTML();
+  else if (screen === "over") h = overHTML();
+  $("panel").innerHTML = h;
+  if (ov.hidden) { ov.hidden = false; ov.scrollTop = 0; }
+}
+function titleHTML() {
+  const saved = store.get(RUN, null);
+  const d = today(), done = meta.daily[d];
+  const dh = HEROES[dailyHero(d)];
+  const ui = (act, name, desc, o = {}) => cmd(act, name, desc, o);
+  return `
+<pre class="art" aria-hidden="true">###########      #######
+#.........#      #.....#
+#...<span class="at">@</span>.....<span class="dr">+</span>######<span class="dr">+</span>..<span class="r">r</span>..#
+#.........#      #...<span class="st">&gt;</span>.#
+###########      #######</pre>
+    <h1>Lantern Deep</h1>
+    <p>Fifteen floors through three places that should stay buried. Chart a path, read every monster's next move, and keep the lantern lit. Something different waits at the bottom each time.</p>
+    <ul class="rules">
+      <li><span>!</span><span>Every floor burns <b>oil</b>. Run dry and the dark bites your health instead.</span></li>
+      <li><span>?</span><span>Monsters show their next move. <b>Guard</b> before a heavy blow, strike while they wind up.</span></li>
+      <li><span>=</span><span>Runs earn <b>embers</b>. Spend them on new heroes, relics, rooms and perks.</span></li>
+    </ul>
+    <div class="cmds">
+      ${saved ? ui("t-resume", `Resume`, `${HEROES[saved.hero].name}, floor ${saved.row || 1}${saved.daily ? ", daily" : ""}`, { hot: true }) : ""}
+      ${ui("t-new", "New descent", "choose a hero", { hot: !saved })}
+      ${ui("t-daily", `Daily descent · ${d}`, done ? `done: ${done.score} pts. Replay for practice` : `${dh.name}, same dungeon for everyone`)}
+      ${ui("t-unlocks", "Unlocks", `<span class="gold">${meta.embers} embers</span>`)}
+      ${ui("t-codex", "Codex", "bestiary, relics, past runs")}
+      ${ui("t-sound", `Sound: ${meta.sound ? "on" : "off"}`, "")}
+      ${ui("t-haptics", `Vibration: ${meta.haptics ? "on" : "off"}`, "Android only")}
+    </div>
+    <p>Deepest floor <b>${meta.bestRow}</b> · best score <b>${meta.bestScore}</b> · ${meta.wins} of ${meta.runs} runs won${meta.ascMax ? ` · ascension ${meta.ascMax} open` : ""}</p>`;
+}
+function heroesHTML() {
+  const list = Object.keys(HEROES).map(k => {
+    const h = HEROES[k], ok = heroOk(k), n = K(), u = UNLOCKS.find(x => x.id === h.unlock);
+    return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}><span class="g" style="color:${h.col}">@</span><span><b>${n}. ${h.name}</b><div class="d">${h.txt} Skill: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} embers`}</span></button>`;
+  }).join("");
+  const asc = meta.ascMax ? `<div class="sec">Ascension <span>harder runs, more embers</span></div>
+    <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="Lower ascension">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="Raise ascension">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? `+${pendingAsc * 10}% score and embers` : "normal"}</span></div>
+    ${pendingAsc ? `<ol class="asc">${ASC.slice(1, pendingAsc + 1).map(a => `<li>${a}</li>`).join("")}</ol>` : ""}` : "";
+  return `<div class="sec">New descent <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${asc}<div>${list}</div>`;
+}
+function unlocksHTML() {
+  const cats = ["Heroes", "Relics", "Rooms", "Perks"];
+  return `<div class="sec">Unlocks <span><button data-go="title">← back</button></span></div>
+    <h2>Spend your embers</h2><p>You have <b class="gold">${meta.embers} embers</b>. Every run earns more: one per floor reached, half per kill, twenty for a win.</p>
+    ${cats.map(c => `<div class="sec">${c}</div><div>${UNLOCKS.filter(u => u.cat === c).map(u => {
+      const own = owned(u.id), reqOk = !u.req || owned(u.req), can = !own && reqOk && meta.embers >= u.cost;
+      const right = own ? `<span class="r own">owned</span>` : !reqOk ? `<span class="r no">needs ${UNLOCKS.find(x => x.id === u.req).name}</span>` : `<span class="r">${u.cost}</span>`;
+      return `<button class="pick" data-buy="${u.id}" ${can ? "" : "disabled"} style="${own ? "opacity:1" : ""}"><span class="g" style="color:${own ? "var(--moss)" : "var(--flame)"}">${own ? "✓" : "="}</span><span><b>${u.name}</b><div class="d">${u.txt}</div></span>${right}</button>`;
+    }).join("")}</div>`).join("")}`;
+}
+function codexHTML() {
+  const tabs = [["beasts", "Bestiary"], ["relics", "Relics"], ["runs", "Past runs"]];
+  let body = "";
+  if (codexTab === "beasts") {
+    const groups = [["The Crypt", m => m.tier === 1 && !m.elite && !m.boss], ["Drowned Caves", m => m.tier === 2 && !m.elite && !m.boss], ["Fungal Deep", m => m.tier === 3 && !m.elite && !m.boss], ["Elites", m => m.elite], ["Bosses", m => m.boss]];
+    const total = Object.keys(MONSTERS).length, seen = Object.keys(MONSTERS).filter(k => meta.kills[k]).length;
+    body = `<p>${seen} of ${total} creatures recorded.</p>` + groups.map(([n, f]) => `<div class="sec">${n}</div><div class="codex">${Object.entries(MONSTERS).filter(([, m]) => f(m)).map(([k, m]) => meta.kills[k]
+      ? `<div>${glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} slain · ${m.txt}</small></span></div>`
+      : `<div class="unseen"><span class="g">?</span><span>unknown<small>not yet slain</small></span></div>`).join("")}</div>`).join("");
+  } else if (codexTab === "relics") {
+    const total = Object.keys(RELICS).length, seen = Object.keys(meta.relicsSeen).length;
+    body = `<p>${seen} of ${total} relics found.</p><div class="codex">${Object.entries(RELICS).map(([k, r]) => meta.relicsSeen[k]
+      ? `<div><span class="g" style="color:${r.style ? "#c3a8f0" : "#ffad42"}">=</span><span>${r.name}<small>${r.txt}</small></span></div>`
+      : `<div class="unseen"><span class="g">=</span><span>unknown<small>${r.pack && !owned(r.pack) ? "locked" : "not yet found"}</small></span></div>`).join("")}</div>`;
+  } else {
+    body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.daily ? " · daily" : ""}<small>${h.won ? `beat ${MONSTERS[h.boss].name}` : `fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`} · ${h.relics.length} relics · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>No runs yet. Your last twenty will show here.</p>`;
+  }
+  return `<div class="sec">Codex <span><button data-go="title">← back</button></span></div><div class="tabs">${tabs.map(([k, n]) => `<button class="${codexTab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>${body}`;
+}
+function relicHTML() {
+  return `<div class="sec">Spoils</div><h2>Take one relic</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">changes how you play</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
+}
+function shareText() {
+  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
+}
+function overHTML() {
+  const o = lastOver || { embers: 0, notes: [] };
+  return `<div class="sec">${S.won ? "The deep is quiet" : `Fell on floor ${S.row}`}<span>${S.daily ? "daily " + S.daily : ""}</span></div>
+    <h2>${S.won ? `You beat ${MONSTERS[S.boss].name}` : `Your lantern goes out`}</h2>
+    ${S.won ? "" : `<p>Killed by <b>${S.killer || "the dark"}</b>.</p>`}
+    <div class="summary">
+      <span>Floor reached</span><span>${S.row} / ${ROWS}</span>
+      <span>Monsters slain</span><span>${S.kills}</span>
+      <span>Gold</span><span>${S.gold}</span>
+      <span>Relics</span><span>${S.relics.length}</span>
+      <span>Score</span><span>${S.score}${S.asc ? ` (asc ${S.asc})` : ""}</span>
+      <span>Embers earned</span><span class="gold">+${o.embers}</span>
+    </div>
+    ${o.notes.map(n => `<p class="unlocked-note">${n}</p>`).join("")}
+    <div class="sec">Your path</div>
+    <pre class="share" id="shareText">${shareText().replace(/</g, "&lt;")}</pre>
+    <div class="row-btns"><button class="ghost-btn" data-go="share">Share result</button><button class="ghost-btn" data-go="unlocks">Spend embers</button></div>
+    <button class="big-btn" data-go="again">Go down again</button>
+    <button class="ghost-btn" data-go="title">Title screen</button>`;
+}
+async function shareResult() {
+  const t = shareText();
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(t); $("tip").textContent = "Result copied."; } catch (e) { $("tip").textContent = "Select the text above to copy it."; }
+}
+
+// =====================================================================
+// Input
+// =====================================================================
+function startDaily() {
+  const d = today();
+  newRun(dailyHero(d), { daily: d });
+  screen = "none"; render();
+}
+function handle(b) {
+  if (!b || b.disabled) return;
+  const ds = b.dataset;
+  if (ds.tip) { const [kind, id] = ds.tip.split(":"); const d = kind === "item" ? ITEMS[id] : RELICS[id]; $("tip").textContent = `${d.name}: ${d.txt}`; return; }
+  if (ds.go) {
+    if (ds.go === "share") return shareResult();
+    if (ds.go === "again") { screen = S && S.daily ? "title" : "heroes"; pendingAsc = Math.min(pendingAsc, meta.ascMax); return renderOverlay(); }
+    screen = ds.go; return renderOverlay();
+  }
+  if (ds.tab) { codexTab = ds.tab; return renderOverlay(); }
+  if (ds.asc) { pendingAsc = clamp(pendingAsc + +ds.asc, 0, meta.ascMax); return renderOverlay(); }
+  if (ds.buy) { const u = UNLOCKS.find(x => x.id === ds.buy); if (u && !owned(u.id) && meta.embers >= u.cost && (!u.req || owned(u.req))) { meta.embers -= u.cost; meta.unl[u.id] = 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
+  if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingAsc }); screen = "none"; return render(); }
+  if (ds.relic) { screen = "none"; return pickRelic(ds.relic); }
+  if (ds.act && ds.act.startsWith("t-")) {
+    const a = ds.act.slice(2);
+    if (a === "resume") { S = store.get(RUN, null); screen = "none"; return render(); }
+    if (a === "new") { screen = "heroes"; return renderOverlay(); }
+    if (a === "daily") return startDaily();
+    if (a === "unlocks" || a === "codex") { screen = a; return renderOverlay(); }
+    if (a === "sound") { meta.sound = !meta.sound; saveMeta(); return renderOverlay(); }
+    if (a === "haptics") { meta.haptics = !meta.haptics; saveMeta(); return renderOverlay(); }
+  }
+  if (!S || S.phase === "over" || screen !== "none") return;
+  $("tip").textContent = "";
+  if (ds.node) {
+    if (reachable().includes(ds.node)) return chooseNode(ds.node);
+    const n = node(ds.node), l = nodeLook(n); $("tip").textContent = `Floor ${n.row}: ${l[2]}. ${l[3]}`; return;
+  }
+  if (ds.target !== undefined && S.room && S.room.type === "fight") { S.room.target = +ds.target; return render(); }
+  if (!ds.act || S.phase !== "room") return;
+  if (S.room.type === "fight") return act(ds.act, ds.arg);
+  roomAction(ds.act, ds.arg !== undefined ? +ds.arg : undefined);
+}
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id !== "menuBtn") handle(b); });
+$("menuBtn").addEventListener("click", () => { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); });
+document.addEventListener("keydown", e => {
+  const scope = $("overlay").hidden ? $("stage") : $("panel");
+  if (/^[1-9]$/.test(e.key)) { const b = scope.querySelector(`[data-k="${e.key}"]`); if (b) { e.preventDefault(); handle(b); } }
+  else if ((e.key === "t" || e.key === "Tab") && $("overlay").hidden && S && S.room && S.room.type === "fight" && S.room.mons.length > 1) { e.preventDefault(); S.room.target = (S.room.target + 1) % S.room.mons.length; render(); }
+  else if (e.key === "Escape") { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); }
+});
+
+function start(hot) {
+  if (hot && hot.S && hot.S.v === 3) { S = hot.S; meta = hot.meta || meta; screen = hot.screen || "none"; codexTab = hot.codexTab || codexTab; lastOver = hot.lastOver || null; render(); return; }
+  S = store.get(RUN, null);
+  if (!S || S.v !== 3) { // a sample dungeon behind the title screen
+    const runs = meta.runs; newRun("warden"); meta.runs = runs; saveMeta(); store.del(RUN);
+  }
+  screen = "title"; render();
+}
+window.claude?.hot?.snapshot?.(() => ({ S, meta, screen, codexTab, lastOver }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>

@@ -1,0 +1,709 @@
+<title>Terrarium Cards</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0f2420">
+<meta name="description" content="Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one-screen field station. Tank on top, census in the middle, hand of specimen-label cards docked at the bottom.
+   Single committed theme: a terrarium at dusk, lit from inside. */
+:root {
+  color-scheme: dark;
+  --ground: #0f2420;      /* deep humid green-black */
+  --glass: #17332d;       /* panel surface */
+  --glass-2: #1f423a;     /* raised surface */
+  --lichen: #e6ecd2;      /* card paper / main text */
+  --moss: #8fc46a;        /* accent: healthy */
+  --amber: #f0b44c;       /* energy, highlights */
+  --rust: #e07a5f;        /* danger */
+  --mute: #9db5a8;        /* secondary text */
+  --ink: #1c2a24;         /* text on paper */
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 10px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--ground);
+  color: var(--lichen);
+  font-family: var(--f-body);
+  font-size: 15px;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, .card:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+#app {
+  height: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.week { font-family: var(--f-display); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.01em; }
+.week small { font-family: var(--f-body); font-weight: 400; font-size: 0.8rem; color: var(--mute); margin-left: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
+.stats { display: flex; gap: 12px; align-items: center; font-family: var(--f-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.hearts { letter-spacing: 2px; }
+.icon-btn { background: var(--glass); border: 1px solid var(--glass-2); border-radius: 8px; padding: 4px 9px; font-size: 0.85rem; }
+
+/* Tank */
+.tank-wrap { position: relative; flex: 0 0 auto; }
+canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100%; border-radius: 18px 18px 12px 12px; background: #0b1a17; }
+.gauges { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.gauge { background: rgba(10, 24, 21, 0.72); border: 1px solid rgba(230, 236, 210, 0.14); border-radius: 999px; padding: 2px 9px; font-family: var(--f-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.gauge b { font-weight: 500; color: var(--amber); }
+.toast { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: var(--lichen); color: var(--ink); border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; font-weight: 700; max-width: 92%; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* Census */
+.census { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; font-size: 0.85rem; min-height: 26px; }
+.row .em { font-size: 1.05rem; text-align: center; }
+.row .nm { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row .nm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { position: relative; height: 5px; background: var(--glass-2); border-radius: 3px; overflow: hidden; }
+.bar .band { position: absolute; top: 0; bottom: 0; background: rgba(143, 196, 106, 0.28); }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mute); border-radius: 3px; transition: width .4s; }
+.row.ok .fill { background: var(--moss); }
+.row.hi .fill { background: var(--amber); }
+.row.lo .fill { background: var(--rust); }
+.row .ct { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; text-align: right; min-width: 3.6em; }
+.up { color: var(--moss); } .down { color: var(--rust); }
+.row.dead { opacity: 0.4; }
+.log { font-size: 0.8rem; color: var(--mute); min-height: 2.4em; line-height: 1.35; }
+.log b { color: var(--lichen); font-weight: 700; }
+
+/* Hand */
+.dock { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.energy { display: flex; gap: 5px; align-items: center; font-size: 0.75rem; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+.pip { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--amber); }
+.pip.on { background: var(--amber); }
+.deckinfo { font-family: var(--f-mono); font-size: 0.75rem; color: var(--mute); }
+.hand { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scroll-snap-type: x proximity; }
+.card {
+  flex: 0 0 116px; min-height: 150px; scroll-snap-align: start;
+  background: var(--lichen); color: var(--ink);
+  border: none; border-radius: var(--r); padding: 8px 9px 9px;
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  box-shadow: 0 2px 0 rgba(0,0,0,.35);
+  transition: transform .15s, opacity .15s;
+  position: relative;
+}
+.card:active { transform: translateY(2px); }
+.card.cant { opacity: 0.45; }
+.card .cost { position: absolute; top: 7px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: var(--ink); font-family: var(--f-mono); font-size: 0.8rem; display: grid; place-items: center; }
+.card .kind { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: #5b6b5f; }
+.card .big { font-size: 1.7rem; line-height: 1; }
+.card .title { font-family: var(--f-display); font-weight: 700; font-size: 0.98rem; line-height: 1.1; text-wrap: balance; }
+.card .txt { font-size: 0.75rem; line-height: 1.3; color: #33453b; }
+.card .latin { margin-top: auto; font-style: italic; font-size: 0.66rem; color: #6b7a6f; border-top: 1px dashed #b8c2a6; padding-top: 3px; }
+.card.k-weather { background: #dbe7ea; }
+.card.k-tool { background: #ece2cf; }
+.end-btn { background: var(--moss); color: var(--ink); border: none; border-radius: 999px; padding: 10px 18px; font-family: var(--f-display); font-weight: 800; font-size: 1rem; }
+.end-btn:disabled { opacity: .5; }
+
+/* Overlays */
+.overlay { position: fixed; inset: 0; background: rgba(8, 18, 16, 0.92); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 20;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 24px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.panel { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; }
+.panel h1 { font-family: var(--f-display); font-weight: 800; font-size: 2.6rem; line-height: .95; letter-spacing: -0.03em; margin: 0; text-wrap: balance; }
+.panel h2 { font-family: var(--f-display); font-weight: 800; font-size: 1.6rem; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.panel p { margin: 0; line-height: 1.5; color: var(--mute); max-width: 60ch; }
+.panel p b { color: var(--lichen); }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); }
+.choices { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.choices .card { flex-basis: 132px; min-height: 170px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { background: var(--glass-2); border: 1px solid #2d5a4f; border-radius: 999px; padding: 10px 18px; font-weight: 700; }
+.btn.primary { background: var(--moss); color: var(--ink); border-color: var(--moss); font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; }
+.shop { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.shop-item { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: var(--glass); border-radius: var(--r); padding: 8px 10px; }
+.shop-item .em { font-size: 1.4rem; text-align: center; }
+.shop-item .d { font-size: 0.8rem; color: var(--mute); }
+.shop-item button { background: var(--amber); color: var(--ink); border: none; border-radius: 999px; padding: 6px 12px; font-family: var(--f-mono); font-size: 0.8rem; white-space: nowrap; }
+.shop-item button:disabled { opacity: .4; }
+.shop-item .owned { font-size: 0.75rem; color: var(--moss); }
+.how { font-size: 0.85rem; color: var(--mute); line-height: 1.5; display: flex; flex-direction: column; gap: 6px; padding-left: 18px; margin: 0; }
+.seeds { font-family: var(--f-mono); color: var(--amber); }
+.summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-family: var(--f-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.summary span:nth-child(odd) { color: var(--mute); font-family: var(--f-body); }
+
+@media (max-height: 700px) {
+  .card { min-height: 128px; flex-basis: 106px; }
+  .card .big { font-size: 1.4rem; }
+  canvas#tank { aspect-ratio: 16 / 8.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+
+<div id="app">
+  <div class="top">
+    <div class="week" id="weekLabel">Week 1 <small>Spring</small></div>
+    <div class="stats">
+      <span class="hearts" id="hearts" aria-label="Lives"></span>
+      <span id="score">0 pts</span>
+      <button class="icon-btn" id="menuBtn" aria-label="Open menu">Menu</button>
+    </div>
+  </div>
+
+  <div class="tank-wrap">
+    <canvas id="tank" aria-label="The terrarium"></canvas>
+    <div class="gauges">
+      <span class="gauge">Water <b id="gWater">6</b>/10</span>
+      <span class="gauge">Light <b id="gLight">6</b>/10</span>
+      <span class="gauge">Soil <b id="gSoil">5</b>/10</span>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="census" id="census"></div>
+  <div class="log" id="log"></div>
+
+  <div class="dock">
+    <div class="dock-head">
+      <div class="energy" id="energy"></div>
+      <span class="deckinfo" id="deckinfo"></span>
+      <button class="end-btn" id="endBtn">End week</button>
+    </div>
+    <div class="hand" id="hand"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
+
+<script>
+"use strict";
+// ---------- Data ----------
+const SPECIES = {
+  moss:   { name: "Cushion moss",  latin: "Bryum pulvinus",     em: "🌱", lvl: "plant", r: 0.42, wW: 1.0, wL: 0.3, band: [8, 26],  unlocked: true },
+  fern:   { name: "Maiden fern",   latin: "Adiantum minor",     em: "🌿", lvl: "plant", r: 0.32, wW: 0.6, wL: 0.6, band: [6, 20],  unlocked: true },
+  bloom:  { name: "Glass violet",  latin: "Viola vitrea",       em: "🌸", lvl: "plant", r: 0.38, wW: 0.3, wL: 1.0, band: [4, 16],  cost: 25 },
+  fungi:  { name: "Ink cap",       latin: "Coprinus parvus",    em: "🍄", lvl: "fungi", r: 0.30,                     band: [2, 8],   cost: 40 },
+  snail:  { name: "Garden snail",  latin: "Cornu tenuis",       em: "🐌", lvl: "herb",  birth: 0.50, death: 0.20, app: 0.35, pref: { moss: 1.4, fern: 0.8, bloom: 1.0 }, band: [3, 12], unlocked: true },
+  beetle: { name: "Leaf beetle",   latin: "Chrysolina viridis", em: "🪲", lvl: "herb",  birth: 0.62, death: 0.27, app: 0.32, pref: { moss: 0.6, fern: 1.2, bloom: 1.5 }, band: [3, 12], cost: 20 },
+  frog:   { name: "Glass frog",    latin: "Hyalinobatrachium",  em: "🐸", lvl: "pred",  birth: 0.40, death: 0.17, app: 0.95, pref: { snail: 1.2, beetle: 0.9 }, band: [1, 5], unlocked: true },
+  spider: { name: "Moss spider",   latin: "Araneus muscorum",   em: "🕷️", lvl: "pred",  birth: 0.34, death: 0.11, app: 0.75, pref: { snail: 0.5, beetle: 1.5 }, band: [1, 5], cost: 35 },
+};
+const ORDER = ["moss", "fern", "bloom", "fungi", "snail", "beetle", "frog", "spider"];
+const SEASONS = [
+  { name: "Spring", light: 6, evap: 1.0 },
+  { name: "Summer", light: 8, evap: 1.8 },
+  { name: "Autumn", light: 5, evap: 0.8 },
+  { name: "Winter", light: 3, evap: 0.5 },
+];
+const WEEKS = 12, ENERGY = 3, HAND = 5;
+
+const CARDS = {
+  mossPatch: { kind: "species", sp: "moss",   n: 6, cost: 1, title: "Moss Patch",     txt: "Add 6 cushion moss." },
+  fernFronds:{ kind: "species", sp: "fern",   n: 4, cost: 1, title: "Fern Fronds",    txt: "Add 4 maiden fern." },
+  bloomSeeds:{ kind: "species", sp: "bloom",  n: 4, cost: 1, title: "Violet Seeds",   txt: "Add 4 glass violets. They love light." },
+  sporeBed:  { kind: "species", sp: "fungi",  n: 3, cost: 1, title: "Spore Bed",      txt: "Add 3 ink caps. Fungi feed the soil." },
+  snailPair: { kind: "species", sp: "snail",  n: 3, cost: 1, title: "Snail Pair",     txt: "Add 3 garden snails." },
+  beetleBrood:{kind: "species", sp: "beetle", n: 4, cost: 1, title: "Beetle Brood",   txt: "Add 4 leaf beetles. They breed fast." },
+  frogSpawn: { kind: "species", sp: "frog",   n: 2, cost: 2, title: "Frog Spawn",     txt: "Add 2 glass frogs." },
+  eggSac:    { kind: "species", sp: "spider", n: 2, cost: 2, title: "Egg Sac",        txt: "Add 2 moss spiders. Hardy hunters." },
+  rain:      { kind: "weather", em: "🌧️", cost: 1, title: "Rain Shower",  txt: "Water +3.", latin: "Precipitatio" },
+  mister:    { kind: "weather", em: "💧", cost: 0, title: "Mister",       txt: "Water +1.", latin: "Nebula manualis" },
+  sunlamp:   { kind: "weather", em: "☀️", cost: 1, title: "Sunlamp",      txt: "Light +3 this week.", latin: "Lux artificialis" },
+  shade:     { kind: "weather", em: "⛱️", cost: 0, title: "Shade Cloth",  txt: "Light −3 this week. Saves water.", latin: "Umbra" },
+  compost:   { kind: "tool",    em: "🪱", cost: 1, title: "Compost",      txt: "Soil +3.", latin: "Humus" },
+  prune:     { kind: "tool",    em: "✂️", cost: 1, title: "Prune",        txt: "Plants −30%. Soil +1.", latin: "Tonsura" },
+  pick:      { kind: "tool",    em: "🫙", cost: 1, title: "Jar & Release", txt: "Herbivores −40%.", latin: "Translocatio" },
+  rehome:    { kind: "tool",    em: "🧤", cost: 1, title: "Rehome Hunters", txt: "Predators −40%.", latin: "Translocatio" },
+  dew:       { kind: "weather", em: "🌫️", cost: 1, title: "Dew Morning",  txt: "Water +2. Draw 1 card.", latin: "Ros matutina" },
+  notes:     { kind: "tool",    em: "📓", cost: 0, title: "Field Notes",  txt: "Draw 2 cards.", latin: "Observatio" },
+  hibernate: { kind: "tool",    em: "💤", cost: 2, title: "Quiet Week",   txt: "Animal deaths halved and no events this week.", latin: "Torpor" },
+};
+const STARTER = ["mossPatch", "mossPatch", "fernFronds", "snailPair", "snailPair", "frogSpawn", "rain", "rain", "sunlamp", "prune"];
+const BASE_POOL = ["mossPatch", "fernFronds", "snailPair", "frogSpawn", "rain", "mister", "sunlamp", "shade", "compost", "prune", "pick", "rehome", "dew", "notes", "hibernate"];
+const SPECIES_CARD = { bloom: "bloomSeeds", fungi: "sporeBed", beetle: "beetleBrood", spider: "eggSac" };
+
+// ---------- Utilities ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let rand = rng(Date.now());
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const META_KEY = "terrarium-cards.meta.v1", RUN_KEY = "terrarium-cards.run.v1";
+
+// ---------- State ----------
+let meta = store.get(META_KEY, { seeds: 0, unlocked: [], best: 0, runs: 0, wins: 0 });
+let S = null; // run state
+
+function isUnlocked(sp) { return SPECIES[sp].unlocked || meta.unlocked.includes(sp); }
+
+function newRun() {
+  const pop = {}; ORDER.forEach(k => pop[k] = 0);
+  Object.assign(pop, { moss: 10, fern: 6, snail: 5, frog: 2 });
+  S = {
+    week: 1, hearts: 3, score: 0, energy: ENERGY,
+    env: { water: 6, soil: 5, lightMod: 0 },
+    pop, prev: { ...pop }, everSeen: { moss: 1, fern: 1, snail: 1, frog: 1 },
+    deck: shuffle(STARTER.slice()), draw: [], discard: [], hand: [],
+    quiet: false, phase: "play", log: "Spring arrives. Keep every species alive and inside its green band.",
+    lastWeekPts: 0,
+  };
+  S.draw = S.deck.slice();
+  drawCards(HAND);
+  meta.runs++; store.set(META_KEY, meta);
+  saveRun();
+}
+
+function drawCards(n) {
+  for (let i = 0; i < n; i++) {
+    if (!S.draw.length) { if (!S.discard.length) return; S.draw = shuffle(S.discard); S.discard = []; }
+    S.hand.push(S.draw.pop());
+  }
+}
+const season = () => SEASONS[Math.min(3, Math.floor((S.week - 1) / 3))];
+const light = () => clamp(season().light + S.env.lightMod, 0, 10);
+const plantK = () => 18 + S.env.soil * 3;
+
+// ---------- Simulation (one week) ----------
+function simulate(st, opts = {}) {
+  const P = st.pop, E = st.env;
+  const L = clamp(SEASONS[Math.min(3, Math.floor((st.week - 1) / 3))].light + E.lightMod, 0, 10);
+  const W = E.water;
+  const K = 18 + E.soil * 3;
+  const deathMul = st.quiet ? 0.5 : 1;
+  const next = { ...P };
+  let deadBiomass = 0;
+
+  // Plants: logistic growth, shared capacity, suited to water and light.
+  const plants = ORDER.filter(k => SPECIES[k].lvl === "plant");
+  const ptot = plants.reduce((s, k) => s + P[k], 0);
+  for (const k of plants) {
+    const sp = SPECIES[k]; if (P[k] <= 0) continue;
+    const suit = 0.15 + 0.85 * (sp.wW * W / 10 + sp.wL * L / 10) / (sp.wW + sp.wL);
+    let d = sp.r * suit * P[k] * (1 - ptot / K);
+    if (W < 2) d -= 0.4 * P[k];          // drought
+    if (W > 9) d -= 0.10 * P[k];          // waterlogged
+    next[k] = P[k] + d;
+  }
+
+  // Grazers and hunters share the same feeding rule.
+  function feed(eaterLvl, preyLvl) {
+    const eaters = ORDER.filter(k => SPECIES[k].lvl === eaterLvl && P[k] > 0);
+    const prey = ORDER.filter(k => SPECIES[k].lvl === preyLvl);
+    const eaten = {}; prey.forEach(k => eaten[k] = 0);
+    for (const e of eaters) {
+      const sp = SPECIES[e];
+      const avail = prey.reduce((s, k) => s + P[k] * (sp.pref[k] || 0), 0);
+      const need = P[e] * sp.app;
+      const ratio = need > 0 ? clamp(0.5 * avail / need, 0, 1.2) : 0;
+      const got = Math.min(need * Math.min(ratio, 1), avail * 0.45);
+      if (avail > 0) prey.forEach(k => eaten[k] += got * (P[k] * (sp.pref[k] || 0)) / avail);
+      const fed = need > 0 ? got / need : 0;
+      const change = P[e] * (sp.birth * fed - sp.death * deathMul * (fed < 0.35 ? 2.6 : 1));
+      if (change < 0) deadBiomass += -change;
+      next[e] = P[e] + change;
+    }
+    // Prey numbers are in the same units for herbivores; plants lose biomass 1:1.
+    const scale = 1;
+    prey.forEach(k => { next[k] -= eaten[k] * scale; if (preyLvl === "herb") deadBiomass += eaten[k] * 0.1; });
+  }
+  feed("herb", "plant");
+  feed("pred", "herb");
+
+  // Fungi live on soil and moisture, return nutrients.
+  if (P.fungi > 0) {
+    const sp = SPECIES.fungi;
+    const suit = W >= 4 ? 1 : 0.3;
+    next.fungi = P.fungi + sp.r * suit * P.fungi * (1 - P.fungi / (6 + deadBiomass + E.soil * 0.6)) - (L > 7 ? 0.15 * P.fungi : 0);
+  }
+
+  // Environment.
+  const evap = SEASONS[Math.min(3, Math.floor((st.week - 1) / 3))].evap * (E.lightMod < 0 ? 0.6 : 1) + (L > 7 ? 0.5 : 0);
+  E.water = clamp(W - evap, 0, 10);
+  E.soil = clamp(E.soil - 0.35 + deadBiomass * 0.06 + (P.fungi || 0) * 0.12, 0, 10);
+  E.lightMod = 0;
+
+  for (const k of ORDER) next[k] = Math.max(0, next[k]);
+  st.prev = { ...P };
+  st.pop = next;
+}
+
+function scoreWeek(st) {
+  let pts = 0; const lvls = new Set();
+  for (const k of ORDER) {
+    const v = st.pop[k]; if (v < 0.5) continue;
+    lvls.add(SPECIES[k].lvl);
+    const [lo, hi] = SPECIES[k].band;
+    pts += (v >= lo && v <= hi) ? 3 : 1;
+  }
+  if (lvls.has("plant") && lvls.has("herb") && lvls.has("pred")) pts += 4;
+  if (lvls.has("fungi")) pts += 1;
+  return pts;
+}
+
+function randomEvent(st) {
+  if (st.quiet || rand() > 0.35) return null;
+  const s = Math.floor((st.week - 1) / 3);
+  const opts = [];
+  if (s === 1) opts.push(["Heatwave", "Water −2.", () => st.env.water = clamp(st.env.water - 2, 0, 10)]);
+  opts.push(["Thunderstorm", "Water +2.", () => st.env.water = clamp(st.env.water + 2, 0, 10)]);
+  opts.push(["Blight", "Your biggest plant loses a quarter of its growth.", () => {
+    const k = ["moss", "fern", "bloom"].sort((a, b) => st.pop[b] - st.pop[a])[0]; st.pop[k] *= 0.75; }]);
+  if (isUnlocked("beetle")) opts.push(["Stowaways", "3 leaf beetles crawled in with the compost.", () => { st.pop.beetle += 3; st.everSeen.beetle = 1; }]);
+  if (s === 3) opts.push(["Cold snap", "Every animal population drops 15%.", () => ["snail", "beetle", "frog", "spider"].forEach(k => st.pop[k] *= 0.85)]);
+  if (st.env.water > 7) opts.push(["Mould bloom", "Plants −15%. Soil +1.", () => { ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 0.85); st.env.soil = clamp(st.env.soil + 1, 0, 10); }]);
+  if (s === 0) opts.push(["Spring flush", "Every plant grows 15%.", () => ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 1.15)]);
+  const e = opts[Math.floor(rand() * opts.length)];
+  e[2]();
+  return `<b>${e[0]}.</b> ${e[1]}`;
+}
+
+// ---------- Actions ----------
+function canPlay(id) { return S.phase === "play" && CARDS[id].cost <= S.energy; }
+
+function playCard(i) {
+  const id = S.hand[i], c = CARDS[id];
+  if (!canPlay(id)) { toast(c.cost > S.energy ? "Not enough energy this week." : ""); return; }
+  S.energy -= c.cost;
+  S.hand.splice(i, 1); S.discard.push(id);
+  const E = S.env, P = S.pop;
+  let msg = "";
+  if (c.kind === "species") { P[c.sp] += c.n; S.everSeen[c.sp] = 1; msg = `+${c.n} ${SPECIES[c.sp].name.toLowerCase()}`; }
+  else switch (id) {
+    case "rain": E.water = clamp(E.water + 3, 0, 10); msg = "Water +3"; break;
+    case "mister": E.water = clamp(E.water + 1, 0, 10); msg = "Water +1"; break;
+    case "sunlamp": E.lightMod += 3; msg = "Light +3 this week"; break;
+    case "shade": E.lightMod -= 3; msg = "Light −3 this week"; break;
+    case "compost": E.soil = clamp(E.soil + 3, 0, 10); msg = "Soil +3"; break;
+    case "prune": ["moss", "fern", "bloom"].forEach(k => P[k] *= 0.7); E.soil = clamp(E.soil + 1, 0, 10); msg = "Plants trimmed"; break;
+    case "pick": ["snail", "beetle"].forEach(k => P[k] *= 0.6); msg = "Herbivores released outside"; break;
+    case "rehome": ["frog", "spider"].forEach(k => P[k] *= 0.6); msg = "Predators rehomed"; break;
+    case "dew": E.water = clamp(E.water + 2, 0, 10); drawCards(1); msg = "Water +2, drew 1"; break;
+    case "notes": drawCards(2); msg = "Drew 2 cards"; break;
+    case "hibernate": S.quiet = true; msg = "A quiet week ahead"; break;
+  }
+  toast(msg);
+  spawnSprites();
+  saveRun(); render();
+}
+
+function endWeek() {
+  if (S.phase !== "play") return;
+  simulate(S);
+  const ev = randomEvent(S);
+  // Extinctions
+  const lost = [];
+  for (const k of ORDER) {
+    if (S.prev[k] >= 0.5 && S.pop[k] < 0.5) { S.pop[k] = 0; if (S.everSeen[k]) lost.push(k); }
+    else if (S.pop[k] < 0.5) S.pop[k] = 0;
+  }
+  S.hearts -= lost.length;
+  const pts = scoreWeek(S); S.score += pts; S.lastWeekPts = pts;
+  const parts = [`Week ${S.week} scored <b>${pts}</b>.`];
+  if (ev) parts.push(ev);
+  if (lost.length) parts.push(`<b>Extinct:</b> ${lost.map(k => SPECIES[k].name.toLowerCase()).join(", ")}.`);
+  S.log = parts.join(" ");
+  if (lost.length) toast(`${lost.map(k => SPECIES[k].em).join(" ")} went extinct`);
+
+  S.discard.push(...S.hand); S.hand = [];
+  S.quiet = false;
+  spawnSprites();
+
+  if (S.hearts <= 0) return finish(false);
+  if (S.week >= WEEKS) return finish(true);
+  S.week++;
+  S.energy = ENERGY;
+  if ((S.week - 1) % 3 === 0) { S.phase = "draft"; S.draftOpts = makeDraft(); }
+  else drawCards(HAND);
+  saveRun(); render();
+}
+
+function makeDraft() {
+  const pool = BASE_POOL.slice();
+  for (const sp in SPECIES_CARD) if (isUnlocked(sp)) pool.push(SPECIES_CARD[sp], SPECIES_CARD[sp]);
+  const out = new Set(); let guard = 0;
+  while (out.size < 3 && guard++ < 100) out.add(pool[Math.floor(rand() * pool.length)]);
+  return [...out];
+}
+function takeDraft(id) {
+  if (id) S.discard.push(id);
+  S.phase = "play"; S.draftOpts = null;
+  S.log = `${season().name} begins. Light now ${season().light}/10.` + (id ? ` Added <b>${CARDS[id].title}</b> to your deck.` : "");
+  drawCards(HAND);
+  saveRun(); render();
+}
+
+function finish(won) {
+  S.phase = "over";
+  const earned = Math.floor(S.score / 6) + (won ? 10 : 0);
+  meta.seeds += earned; meta.best = Math.max(meta.best, S.score); if (won) meta.wins++;
+  store.set(META_KEY, meta); store.del(RUN_KEY);
+  showOver(won, earned);
+  render();
+}
+
+function saveRun() { if (S && S.phase !== "over") store.set(RUN_KEY, S); }
+
+// ---------- Rendering ----------
+function cardHTML(id, extra = "") {
+  const c = CARDS[id];
+  const sp = c.kind === "species" ? SPECIES[c.sp] : null;
+  const kindLabel = c.kind === "species" ? { plant: "Flora", herb: "Grazer", pred: "Hunter", fungi: "Fungus" }[sp.lvl] : c.kind === "weather" ? "Weather" : "Keeper";
+  return `<button class="card k-${c.kind} ${extra}" data-id="${id}">
+    <span class="cost">${c.cost}</span>
+    <span class="kind">${kindLabel}</span>
+    <span class="big">${sp ? sp.em : c.em}</span>
+    <span class="title">${c.title}</span>
+    <span class="txt">${c.txt}</span>
+    <span class="latin">${sp ? sp.latin : c.latin}</span>
+  </button>`;
+}
+
+function render() {
+  if (!S) return;
+  $("weekLabel").innerHTML = `Week ${Math.min(S.week, WEEKS)}<small>${season().name} · of ${WEEKS}</small>`;
+  $("hearts").textContent = "🍃".repeat(Math.max(0, S.hearts)) + "·".repeat(Math.max(0, 3 - S.hearts));
+  $("score").textContent = `${S.score} pts`;
+  $("gWater").textContent = S.env.water.toFixed(1).replace(".0", "");
+  $("gLight").textContent = light();
+  $("gSoil").textContent = S.env.soil.toFixed(1).replace(".0", "");
+
+  const rows = ORDER.filter(k => S.everSeen[k] || S.pop[k] > 0 || isUnlocked(k)).map(k => {
+    const sp = SPECIES[k], v = S.pop[k], pv = S.prev[k];
+    const max = sp.band[1] * 1.6;
+    const cls = v < 0.5 ? (S.everSeen[k] ? "dead" : "dead") : v < sp.band[0] ? "lo" : v > sp.band[1] ? "hi" : "ok";
+    const d = v - pv;
+    const arrow = Math.abs(d) < 0.3 ? "" : d > 0 ? `<span class="up">▲</span>` : `<span class="down">▼</span>`;
+    return `<div class="row ${cls}"><span class="em">${sp.em}</span>
+      <span class="nm"><span>${sp.name}</span><span class="bar"><span class="band" style="left:${sp.band[0] / max * 100}%;width:${(sp.band[1] - sp.band[0]) / max * 100}%"></span><span class="fill" style="width:${clamp(v / max, 0, 1) * 100}%"></span></span></span>
+      <span class="ct">${arrow} ${v < 0.5 ? "—" : Math.round(v)}</span></div>`;
+  });
+  $("census").innerHTML = rows.join("");
+  $("log").innerHTML = S.log;
+
+  $("energy").innerHTML = "Energy " + Array.from({ length: ENERGY }, (_, i) => `<span class="pip ${i < S.energy ? "on" : ""}"></span>`).join("");
+  $("deckinfo").textContent = `deck ${S.draw.length} · used ${S.discard.length}`;
+  $("hand").innerHTML = S.hand.map(id => cardHTML(id, canPlay(id) ? "" : "cant")).join("");
+  $("endBtn").disabled = S.phase !== "play";
+
+  if (S.phase === "draft") showDraft();
+  else if (S.phase === "play") $("overlay").hidden = true;
+}
+
+let toastTimer;
+function toast(msg) { if (!msg) return; const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1600); }
+
+function openOverlay(html) { $("panel").innerHTML = html; $("overlay").hidden = false; $("overlay").scrollTop = 0; }
+
+function showTitle() {
+  const saved = store.get(RUN_KEY, null);
+  const shop = ["beetle", "bloom", "spider", "fungi"].map(k => {
+    const sp = SPECIES[k], own = isUnlocked(k);
+    return `<div class="shop-item"><span class="em">${sp.em}</span>
+      <div><b>${sp.name}</b><div class="d">${unlockBlurb(k)}</div></div>
+      ${own ? `<span class="owned">In your seed bank</span>` : `<button data-unlock="${k}" ${meta.seeds < sp.cost ? "disabled" : ""}>${sp.cost} seeds</button>`}</div>`;
+  }).join("");
+  openOverlay(`
+    <span class="eyebrow">A field station in a jar</span>
+    <h1>Terrarium Cards</h1>
+    <p>Keep a tiny ecosystem alive for <b>four seasons</b> (12 weeks). Each week you get <b>3 energy</b> and a hand of cards: add species, change the weather, or step in as the keeper. Then the jar lives one week on its own.</p>
+    <ol class="how">
+      <li>Every species scores more while its count sits in its <b>green band</b>.</li>
+      <li>Plants feed grazers, grazers feed hunters. Keep all three alive for a bonus.</li>
+      <li>Each extinction costs a leaf 🍃. Lose all three and the jar fails.</li>
+      <li>At the start of each season, pick a new card for your deck.</li>
+    </ol>
+    <div class="btn-row">
+      ${saved ? `<button class="btn primary" id="resumeBtn">Resume week ${saved.week}</button><button class="btn" id="newBtn">New jar</button>` : `<button class="btn primary" id="newBtn">Plant a new jar</button>`}
+    </div>
+    <span class="eyebrow">Seed bank · <span class="seeds">${meta.seeds} seeds</span> · best ${meta.best} pts · ${meta.wins}/${meta.runs} jars kept</span>
+    <div class="shop">${shop}</div>
+    <p>Earn seeds from every run. Unlocked species show up as card choices between seasons.</p>
+  `);
+}
+function unlockBlurb(k) {
+  return { beetle: "Fast-breeding grazer that prefers ferns and violets.", bloom: "A light-loving flower. Thrives in summer.", spider: "Hardy hunter that survives lean weeks.", fungi: "Recycles the dead into rich soil." }[k];
+}
+
+function showDraft() {
+  openOverlay(`
+    <span class="eyebrow">${season().name} begins</span>
+    <h2>Add one card to your deck</h2>
+    <p>Light this season: <b>${season().light}/10</b>. Water dries out ${season().evap > 1 ? "<b>fast</b>" : season().evap < 0.7 ? "slowly" : "steadily"}.</p>
+    <div class="choices">${S.draftOpts.map(id => cardHTML(id)).join("")}</div>
+    <div class="btn-row"><button class="btn" id="skipDraft">Skip</button></div>
+  `);
+}
+
+function showOver(won, earned) {
+  const alive = ORDER.filter(k => S.pop[k] >= 0.5).map(k => SPECIES[k].em).join(" ") || "nothing";
+  openOverlay(`
+    <span class="eyebrow">${won ? "Four seasons kept" : `Jar failed in week ${S.week}`}</span>
+    <h2>${won ? "The jar made it through the year" : "The ecosystem collapsed"}</h2>
+    <div class="summary">
+      <span>Score</span><span>${S.score} pts</span>
+      <span>Still living</span><span>${alive}</span>
+      <span>Seeds earned</span><span class="seeds">+${earned}</span>
+      <span>Seed bank</span><span>${meta.seeds}</span>
+    </div>
+    <p>${won ? "Spend seeds on new species and try for a higher score." : "Tip: watch the arrows. A rising grazer count usually means a plant crash two weeks later."}</p>
+    <div class="btn-row"><button class="btn primary" id="toTitle">Back to the seed bank</button></div>
+  `);
+}
+
+// ---------- Tank canvas ----------
+const cv = $("tank"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1, sprites = [], plantSpots = [];
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pr = rng(42); plantSpots = Array.from({ length: 80 }, () => ({ x: pr(), y: pr(), s: 0.8 + pr() * 0.5, ph: pr() * 6 }));
+  spawnSprites();
+}
+function spawnSprites() {
+  if (!S || !W) return;
+  const keep = [];
+  for (const k of ["snail", "beetle", "frog", "spider", "fungi"]) {
+    const want = Math.min(18, Math.round(S.pop[k]));
+    const have = sprites.filter(s => s.k === k);
+    keep.push(...have.slice(0, want));
+    for (let i = have.length; i < want; i++) keep.push(makeSprite(k));
+  }
+  sprites = keep;
+}
+function soilY() { return H * 0.8; }
+function makeSprite(k) {
+  const x = 20 + Math.random() * (W - 40);
+  const s = { k, x, y: soilY() - 4, vx: 0, vy: 0, t: Math.random() * 10, dir: Math.random() < 0.5 ? -1 : 1 };
+  if (k === "spider") { s.y = H * (0.18 + Math.random() * 0.35); s.anchor = s.y; }
+  if (k === "fungi") s.y = soilY() + 2;
+  return s;
+}
+function drawTank(time) {
+  if (!W) { requestAnimationFrame(drawTank); return; }
+  const L = S ? light() : 6, water = S ? S.env.water : 6, soil = S ? S.env.soil : 5;
+  ctx.clearRect(0, 0, W, H);
+  // Light from above.
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  const glow = 0.08 + L * 0.045;
+  g.addColorStop(0, `rgba(240, 220, 150, ${glow})`); g.addColorStop(0.7, "rgba(30, 70, 60, 0.15)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = "#0b1a17"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Humidity haze.
+  ctx.fillStyle = `rgba(180, 220, 230, ${water * 0.008})`; ctx.fillRect(0, 0, W, H);
+  // Soil.
+  const sy = soilY();
+  const soilCol = `hsl(28, ${25 + soil * 3}%, ${14 + soil * 1.2}%)`;
+  ctx.fillStyle = soilCol;
+  ctx.beginPath(); ctx.moveTo(0, sy);
+  for (let x = 0; x <= W; x += 12) ctx.lineTo(x, sy + Math.sin(x * 0.03) * 3);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  // Pebble layer (water reservoir) at the bottom.
+  ctx.fillStyle = `rgba(90, 160, 190, ${0.15 + water * 0.04})`;
+  ctx.fillRect(0, H - H * 0.06 * (water / 10 + 0.3), W, H);
+
+  // Plants on the soil.
+  if (S) {
+    let idx = 0;
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    for (const k of ["fern", "moss", "bloom"]) {
+      const n = Math.min(24, Math.round(S.pop[k] * 0.9));
+      for (let i = 0; i < n; i++) {
+        const p = plantSpots[(idx++ * 7) % plantSpots.length];
+        const sway = Math.sin(time / 900 + p.ph) * 1.5;
+        const size = (k === "fern" ? 26 : k === "moss" ? 18 : 20) * p.s;
+        ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+        ctx.fillText(SPECIES[k].em, 14 + p.x * (W - 28) + sway, sy + 6 + p.y * 10);
+      }
+    }
+    // Animals.
+    for (const s of sprites) {
+      s.t += 0.016;
+      if (s.k === "snail") { s.x += s.dir * 0.12; }
+      else if (s.k === "beetle") { s.x += s.dir * 0.6; if (Math.random() < 0.01) s.dir *= -1; }
+      else if (s.k === "frog") {
+        if (s.vy === 0 && Math.random() < 0.006) { s.vy = -3.2; s.vx = s.dir * 1.6; }
+        if (s.vy !== 0) { s.x += s.vx; s.y += s.vy; s.vy += 0.15; if (s.y >= sy - 4) { s.y = sy - 4; s.vy = 0; s.vx = 0; if (Math.random() < 0.3) s.dir *= -1; } }
+      } else if (s.k === "spider") {
+        s.y = s.anchor + Math.sin(s.t * 0.8) * 12;
+        ctx.strokeStyle = "rgba(230,236,210,0.25)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, s.y - 10); ctx.stroke();
+      }
+      if (s.x < 14) { s.x = 14; s.dir = 1; } if (s.x > W - 14) { s.x = W - 14; s.dir = -1; }
+      const size = { snail: 20, beetle: 16, frog: 24, spider: 18, fungi: 18 }[s.k];
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (s.k !== "spider" && s.k !== "fungi" && s.dir > 0) ctx.scale(-1, 1);
+      ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+      ctx.fillText(SPECIES[s.k].em, 0, 0);
+      ctx.restore();
+    }
+  }
+  // Glass highlights.
+  ctx.strokeStyle = "rgba(230, 236, 210, 0.18)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W * 0.06, H * 0.1); ctx.quadraticCurveTo(W * 0.04, H * 0.4, W * 0.06, H * 0.7); ctx.stroke();
+  ctx.strokeStyle = "rgba(230, 236, 210, 0.08)"; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(W * 0.92, H * 0.12); ctx.lineTo(W * 0.92, H * 0.35); ctx.stroke();
+  requestAnimationFrame(drawTank);
+}
+
+// ---------- Wiring ----------
+$("hand").addEventListener("click", e => {
+  const b = e.target.closest(".card"); if (!b) return;
+  const i = [...$("hand").children].indexOf(b); playCard(i);
+});
+$("endBtn").addEventListener("click", endWeek);
+$("menuBtn").addEventListener("click", () => { saveRun(); showTitle(); });
+$("panel").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "newBtn") { newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
+  else if (t.id === "resumeBtn") { S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
+  else if (t.id === "toTitle") showTitle();
+  else if (t.id === "skipDraft") takeDraft(null);
+  else if (t.dataset.unlock) {
+    const k = t.dataset.unlock, c = SPECIES[k].cost;
+    if (meta.seeds >= c) { meta.seeds -= c; meta.unlocked.push(k); store.set(META_KEY, meta); showTitle(); }
+  } else if (t.classList.contains("card") && S && S.phase === "draft") takeDraft(t.dataset.id);
+});
+window.addEventListener("resize", resize);
+
+function start(hot) {
+  if (hot && hot.S) { S = hot.S; meta = hot.meta || meta; }
+  else S = store.get(RUN_KEY, null);
+  if (!S) { newRun(); meta.runs--; store.set(META_KEY, meta); store.del(RUN_KEY); S.demo = true; }
+  resize(); render();
+  if (!(hot && hot.S)) showTitle();
+  requestAnimationFrame(drawTank);
+}
+window.claude?.hot?.snapshot?.(() => ({ S, meta }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+// Offline support when installed as an app.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
