@@ -97,7 +97,7 @@ header p { margin: 0; color: var(--dim); max-width: 52ch; }
 <script>
 "use strict";
 // ---------- Progress, read-only from each game's saves (same origin, shared localStorage) ----------
-const HERO_NAMES = { warden: "Warden", rogue: "Cutpurse", lamp: "Lamplighter", alch: "Alchemist", penitent: "Penitent" };
+const HERO_NAMES = { warden: "Warden", rogue: "Cutpurse", lamp: "Lamplighter", alch: "Alchemist", ringer: "Bellringer", penitent: "Penitent" };
 function readJSON(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 // Same local-date format as Lantern Deep's today().
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }

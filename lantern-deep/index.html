@@ -143,6 +143,8 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .passive { font-size: .74rem; color: var(--frost); }
 .passive.omen { color: var(--flame); margin-top: -4px; }
 .wildnote { color: var(--flame) !important; }
+.passive.bounty { color: var(--dim); margin-top: -4px; }
+.passive.bounty b { color: var(--ink); font-weight: 600; }
 .passive.omen b { font-weight: 600; }
 .fbody { margin: 0; font-size: .85rem; max-width: 60ch; }
 .cmds { display: flex; flex-direction: column; border-top: 1px dotted var(--line); }
@@ -269,6 +271,7 @@ const HEROES = {
   rogue:    { name: "Cutpurse",    col: "#86b86b", hp: 24, atk: 3, def: 0, oil: 12, items: ["smoke"],  skill: "cheap",   txt: "First strike each fight deals double. Sneaking costs 1 oil less.", unlock: "rogue" },
   lamp:     { name: "Lamplighter", col: "#ffad42", hp: 24, atk: 3, def: 1, oil: 18, items: ["bomb"],   skill: "flare",   txt: "Extra oil, and burns it as a weapon.", unlock: "lamp" },
   alch:     { name: "Alchemist",   col: "#4fc1b5", hp: 22, atk: 3, def: 1, oil: 14, items: ["potion", "bomb", "firepot"], skill: "brew", txt: "Carries 4 items. Items are 50% stronger.", unlock: "alch" },
+  ringer:   { name: "Bellringer",  col: "#c9a46b", hp: 25, atk: 3, def: 1, oil: 12, items: ["smoke"], skill: "toll", txt: "Hears what's coming: always sees each monster's move after next.", unlock: "ringer" },
   penitent: { name: "Penitent",    col: "#c3a8f0", hp: 30, atk: 3, def: 1, oil: 12, items: [],         skill: "mortify", txt: "Carries no items. Starts with two relics.", unlock: "penitent" },
 };
 const SKILLS = {
@@ -276,6 +279,7 @@ const SKILLS = {
   cheap:   { name: "Cheap Shot",  d: () => `deal ${atkVal()}, bleed 2 · free`, once: true, free: true },
   flare:   { name: "Flare",       d: () => `${has("blood") ? "2 health" : "2 oil"}: burn 4 on every enemy · free`, free: true },
   brew:    { name: "Brew",        d: () => "make a random item · free", once: true, free: true },
+  toll:    { name: "Toll",        d: () => "stun every enemy", once: true },
   mortify: { name: "Mortify",     d: () => "lose 3 health: next strike triple · free", once: true, free: true },
 };
 
@@ -473,12 +477,48 @@ const OMENS = {
   tide:      { name: "Ember Tide",       txt: "Earn 30% more embers. Elites hit 1 harder." },
   shortwick: { name: "Short Wick",       txt: "Start with 3 less max oil. Every campfire adds 2 max oil." },
 };
+// One bounty per run: a small goal that pays embers at the end, even if you fall.
+const BOUNTIES = {
+  kills:  { txt: "Slay 14 monsters",                 r: 8,  prog: () => [S.kills, 14] },
+  elites: { txt: "Defeat 2 elites",                  r: 10, prog: () => [stat().elites, 2] },
+  hoard:  { txt: "Hold 60 gold at once",             r: 8,  prog: () => [stat().maxGold, 60] },
+  bright: { txt: "Reach floor 10 with 6+ oil",       r: 10, prog: () => [stat().bright ? 1 : 0, 1] },
+  relics: { txt: "Carry 4 relics",                   r: 8,  prog: () => [S.relics.length, 4] },
+  steady: { txt: "Reach floor 8 without fleeing or sneaking", r: 8, prog: () => [stat().steady ? 1 : 0, 1] },
+  spend:  { txt: "Spend 40 gold at peddlers",        r: 8,  prog: () => [stat().spent, 40] },
+};
+// Feats pay embers once, ever. Checked when a run ends.
+const FEATS = [
+  { id: "unbowed",  name: "Unbowed",       txt: "Win as the Warden without ever guarding.",            r: 25, ok: w => w && S.hero === "warden" && !stat().guards },
+  { id: "ghost",    name: "Ghost",         txt: "Win as the Cutpurse after sneaking past 4 fights.",   r: 25, ok: w => w && S.hero === "rogue" && stat().sneaks >= 4 },
+  { id: "neverdark",name: "Never Dark",    txt: "Win as the Lamplighter without the dark ever biting.", r: 25, ok: w => w && S.hero === "lamp" && !stat().darkBites },
+  { id: "apoth",    name: "Apothecary",    txt: "Win as the Alchemist after using 12 items.",          r: 25, ok: w => w && S.hero === "alch" && stat().items >= 12 },
+  { id: "reliq",    name: "Reliquarian",   txt: "Win as the Penitent carrying 6 relics.",               r: 25, ok: w => w && S.hero === "penitent" && S.relics.length >= 6 },
+  { id: "carillon", name: "Carillon",      txt: "Win as the Bellringer after stunning 15 times.",      r: 25, ok: w => w && S.hero === "ringer" && stat().stuns >= 15 },
+  { id: "bloodprice",name: "Blood Price",  txt: "Win carrying the Blood Wick.",                         r: 20, ok: w => w && has("blood") },
+  { id: "glasscannon",name: "Glass Cannon",txt: "Win carrying the Glass Sword.",                        r: 20, ok: w => w && has("glass") },
+  { id: "thread",   name: "By a Thread",   txt: "Win with 3 or less health left.",                      r: 20, ok: w => w && S.hp <= 3 },
+  { id: "bonepick", name: "Bonepicker",    txt: "Win a run that went through the Ossuary.",             r: 15, ok: w => w && areasOf(S)[1] === 3 },
+  { id: "allbosses",name: "Bell, Book and Spore", txt: "Defeat all four bosses.",                      r: 40, ok: () => BOSSES.every(k => (meta.bossWins || {})[k]) },
+  { id: "wildwin",  name: "Into the Wild", txt: "Win a Wild Deep run.",                                 r: 30, ok: w => w && S.wild },
+  { id: "asc5",     name: "Ascendant",     txt: "Win at Ascension 5 or higher.",                        r: 40, ok: w => w && S.asc >= 5 },
+  { id: "hunter",   name: "Bounty Hunter", txt: "Complete 10 bounties.",                                r: 30, ok: () => (meta.bounties || 0) >= 10 },
+];
+// Offerings: repeatable ember sinks, applied to every run except the daily.
+const OFFERINGS = [
+  { id: "oil",   name: "Kindling",     txt: "+1 starting max oil.",        max: 3, cost: lv => 30 + lv * 20 },
+  { id: "hp",    name: "Bone Broth",   txt: "+2 starting max health.",     max: 3, cost: lv => 30 + lv * 20 },
+  { id: "gold",  name: "Tithe Box",    txt: "+4 starting gold.",           max: 3, cost: lv => 20 + lv * 15 },
+  { id: "ember", name: "Ember Shrine", txt: "+5% embers from every run.",   max: 5, cost: lv => 40 + lv * 25 },
+];
+const offLv = id => (meta.lv && meta.lv[id]) || 0;
 const NAME_A = ["Weeping", "Hollow", "Sunless", "Crooked", "Silent", "Ashen", "Rotting", "Forgotten", "Bleeding", "Hungry", "Long", "Black", "Cold", "Shattered", "Gilded", "Whispering", "Drowned", "Nameless"];
 const NAME_B = ["Stair", "Well", "Vault", "Throat", "Cellar", "Warren", "Descent", "Pit", "Undercroft", "Galleries", "Catacomb", "Deep", "Maw", "Cistern", "Mine", "Chapel"];
 const UNLOCKS = [
   { id: "rogue",    cat: "Heroes", cost: 20, name: "Cutpurse",       txt: "A hero for sneaking and bleeding. Skill: Cheap Shot." },
   { id: "lamp",     cat: "Heroes", cost: 40, name: "Lamplighter",    txt: "Extra oil, and a skill that burns it. Skill: Flare." },
   { id: "alch",     cat: "Heroes", cost: 60, name: "Alchemist",      txt: "Four item slots and stronger items. Skill: Brew.", req: "lamp" },
+  { id: "ringer",   cat: "Heroes", cost: 70, name: "Bellringer",     txt: "Always sees two moves ahead. Skill: Toll stuns every enemy.", req: "lamp" },
   { id: "penitent", cat: "Heroes", cost: 80, name: "Penitent",       txt: "No items, two starting relics. Skill: Mortify.", req: "rogue" },
   { id: "duelist",  cat: "Relics", cost: 25, name: "Duelist's Kit",  txt: "Glass Sword, Riposte Gauntlet, Serrated Edge, Heavy Pommel." },
   { id: "wanderer", cat: "Relics", cost: 30, name: "Wanderer's Kit", txt: "Shadow Cloak, Peddler's Ledger, Gambler's Knuckle." },
@@ -567,6 +607,7 @@ function flushFx() {
 // Derived values
 // =====================================================================
 const has = r => S.relics.includes(r);
+const stat = () => S.stat || (S.stat = { guards: 0, sneaks: 0, darkBites: 0, items: 0, stuns: 0, elites: 0, maxGold: 0, spent: 0, bright: false, steady: false, fled: false });
 const om = k => !!(S && S.omens && S.omens.includes(k));
 const monName = m => (m.trait ? TRAITS[m.trait].name + " " : "") + MB(m).name;
 const MB = m => MONSTERS[m.key];
@@ -689,11 +730,17 @@ function newRun(heroKey, opts = {}) {
   const omKeys = Object.keys(OMENS); S.omens = [];
   while (S.omens.length < (S.wild ? 2 : 1)) { const k = omKeys[Math.floor(g() * omKeys.length)]; if (!S.omens.includes(k)) S.omens.push(k); }
   S.dname = `The ${NAME_A[Math.floor(g() * NAME_A.length)]} ${NAME_B[Math.floor(g() * NAME_B.length)]}`;
+  const bKeys = Object.keys(BOUNTIES); S.bounty = { id: bKeys[Math.floor(g() * bKeys.length)], done: false };
+  stat();
+  if (heroKey === "ringer") S.foresight = true;
   if (perks) {
     if (owned("pockets")) S.gold += 8;
     if (owned("reserve")) { S.maxOil += 2; S.oil += 2; }
     if (owned("kit") && heroKey !== "penitent") S.items.push("knives");
     if (owned("skin")) { S.maxHp += 3; S.hp += 3; }
+    S.maxOil += offLv("oil"); S.oil += offLv("oil");
+    S.maxHp += 2 * offLv("hp"); S.hp += 2 * offLv("hp");
+    S.gold += 4 * offLv("gold");
   }
   if (asc >= 3) { S.maxOil -= 2; S.oil = S.maxOil; }
   if (asc >= 7) { S.maxHp -= 3; S.hp = S.maxHp; }
@@ -714,7 +761,15 @@ const parseSeed = t => {
   if (!c || c.length > 7) return null;
   const n = parseInt(c, 36); return Number.isFinite(n) && n <= 0xFFFFFFFF ? { seed: n >>> 0, wild } : null;
 };
-function save() { if (S && S.phase !== "over") store.set(RUN, S); }
+function checkBounty() {
+  if (!S || !S.bounty || S.bounty.done) return;
+  const st = stat(); st.maxGold = Math.max(st.maxGold, S.gold);
+  if (S.row >= 10 && S.oil >= 6 && !has("blood")) st.bright = true;
+  if (S.row >= 8 && !st.fled) st.steady = true;
+  const [have, need] = BOUNTIES[S.bounty.id].prog();
+  if (have >= need) { S.bounty.done = true; say(`<b>Bounty complete:</b> ${BOUNTIES[S.bounty.id].txt.toLowerCase()}. <span class="gold">+${BOUNTIES[S.bounty.id].r} embers</span> at the end of the run.`); fx("relic"); }
+}
+function save() { if (S && S.phase !== "over") { checkBounty(); store.set(RUN, S); } }
 const say = h => { S.msgs.push(h); if (S.msgs.length > 4) S.msgs.shift(); };
 function relicPool() { return Object.keys(RELICS).filter(r => !S.relics.includes(r) && packOpen(RELICS[r].pack)); }
 
@@ -739,7 +794,7 @@ function spendOil(n) {
   const short = Math.max(0, n - S.oil);
   S.oil = Math.max(0, S.oil - n);
   const bite = (has("soot") ? 1 : 2) * short;
-  if (short > 0) { hurt(bite, "the dark"); return `The dark bites: <span class="dmg">−${bite}</span>.`; }
+  if (short > 0) { stat().darkBites++; hurt(bite, "the dark"); return `The dark bites: <span class="dmg">−${bite}</span>.`; }
   return "";
 }
 function hurt(n, by) { if (n <= 0) return; S.hp -= n; if (by) S.killer = by; fx("hurt"); }
@@ -879,7 +934,7 @@ function strike(m, parts) {
   if (dmg > 0) {
     if (has("serrated")) { m.st.bleed += 1; adds.push("bleed"); }
     if (has("venom")) { m.st.poison += 1; adds.push("poison"); }
-    if (has("pommel") && S.strikes % 3 === 0) { m.st.stun = 1; adds.push("stunned"); }
+    if (has("pommel") && S.strikes % 3 === 0) { m.st.stun = 1; stat().stuns++; adds.push("stunned"); }
   }
   parts.push(`You strike the ${b.name}: <span class="dmg">${dealt}</span>${note.length ? ` (${note.join(", ")})` : ""}${block && dmg ? `, ${Math.min(dmg, block)} blocked` : ""}${adds.length ? `, ${adds.join(", ")}` : ""}.`);
   fx(dealt ? "hit" : "block");
@@ -893,6 +948,7 @@ function act(kind, arg) {
   switch (kind) {
     case "sneak": {
       if (!room.fresh || room.boss) return;
+      stat().sneaks++; stat().fled = true;
       parts.push("You slip past while they look the other way.", spendOil(sneakCost()));
       if (has("cloak")) parts.push(`You lift <span class="gold">${addGold(3)} gold</span> on the way.`);
       say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
@@ -900,15 +956,15 @@ function act(kind, arg) {
     case "flee": {
       if (room.boss) return;
       const raw = Math.max(0, ...alive().map(x => Math.ceil(monsterDamage(x, intentOf(x)) / 2)));
-      const taken = Math.max(0, raw - defVal());
+      const taken = Math.max(0, raw - defVal()); stat().fled = true;
       hurt(taken, "a parting blow"); parts.push(`You run. A parting blow: <span class="dmg">−${taken}</span>.`, spendOil(2));
       say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
     }
-    case "smoke": if (room.boss) return; useItem("smoke"); say("Smoke fills the corridor. You slip away."); return leaveRoom();
+    case "smoke": if (room.boss) return; useItem("smoke"); stat().fled = true; say("Smoke fills the corridor. You slip away."); return leaveRoom();
     case "recover": S.st.stun = 0; parts.push("You shake off the daze."); break;
     case "strike": strike(m, parts); break;
     case "guard": {
-      if (has("glass")) return; guarding = true; parts.push("You raise your guard.");
+      if (has("glass")) return; guarding = true; stat().guards++; parts.push("You raise your guard.");
       if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(`The censer smoulders: <span class="gold">+1 oil</span>.`); }
       break;
     }
@@ -937,10 +993,11 @@ function useSkill(m, parts) {
   const sk = SKILLS[HEROES[S.hero].skill];
   if (sk.once && S.skillUsed) return null;
   switch (HEROES[S.hero].skill) {
-    case "bash": { const d = 2 + defVal() * 2; m.hp -= d; m.st.stun = 1; parts.push(`Shield bash: <span class="dmg">${d}</span>, the ${MB(m).name} reels.`); fx("hit"); break; }
+    case "bash": { const d = 2 + defVal() * 2; m.hp -= d; m.st.stun = 1; stat().stuns++; parts.push(`Shield bash: <span class="dmg">${d}</span>, the ${MB(m).name} reels.`); fx("hit"); break; }
     case "cheap": { const d = atkVal() + m.st.bleed; m.hp -= d; m.st.bleed += 2; parts.push(`Cheap shot: <span class="dmg">${d}</span>, bleed 2.`); fx("hit"); break; }
     case "flare": { if (!has("blood") && S.oil < 2) return null; parts.push(spendOil(2) || "You pour oil on the wick."); alive().forEach(x => x.st.burn += 4); parts.push("Flame washes over every enemy: burn 4."); break; }
     case "brew": { if (S.items.length >= cap()) return null; const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(`You brew a ${ITEMS[it].name.toLowerCase()}.`); break; }
+    case "toll": { const n = alive().length; alive().forEach(x => x.st.stun = 1); stat().stuns += n; parts.push("The bell tolls. Every enemy reels."); fx("block"); break; }
     case "mortify": { hurt(3, "your own penance"); S.mortify = true; parts.push(`You bleed for strength: <span class="dmg">−3</span>. Your next strike is tripled.`); break; }
   }
   S.skillUsed = true;
@@ -1044,7 +1101,7 @@ function winFight(parts) {
     else if (S.hero === "penitent") { addGold(5); parts.push(`You find <span class="gold">5 more gold</span>.`); }
   }
   say(parts.filter(Boolean).join(" "));
-  if (room.elite) return offerRelics(3);
+  if (room.elite) { stat().elites++; return offerRelics(3); }
   leaveRoom();
 }
 function offerRelics(n) {
@@ -1064,7 +1121,7 @@ function gainRelic(r, quiet) {
   if (r === "heart") { S.maxHp += 6; heal(6); }
   if (!quiet) fx("relic");
 }
-function useItem(id) { const i = S.items.indexOf(id); if (i >= 0) S.items.splice(i, 1); }
+function useItem(id) { const i = S.items.indexOf(id); if (i >= 0) { S.items.splice(i, 1); stat().items++; } }
 
 // =====================================================================
 // Non-combat rooms
@@ -1117,7 +1174,7 @@ function roomAction(a, arg) {
     if (s.kind === "oil") S.oil = Math.min(S.maxOil, S.oil + 5);
     if (s.kind === "relic") gainRelic(s.id);
     if (s.kind === "cure") S.poison = 0;
-    S.gold -= s.price; s.sold = true; say("The peddler pockets your coins."); fx("gold");
+    S.gold -= s.price; stat().spent += s.price; s.sold = true; say("The peddler pockets your coins."); fx("gold");
     save(); render();
   }
 }
@@ -1177,11 +1234,16 @@ function finish(won) {
   S.phase = "over"; S.won = won;
   const mult = (1 + 0.1 * S.asc) * (S.wild ? 1.3 : 1);
   S.score = Math.round((S.row * 10 + S.gold + S.kills * 2 + (won ? 100 : 0)) * mult);
-  const embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * (1 + 0.1 * S.asc) * (S.wild ? 1.25 : 1) * (om("tide") ? 1.3 : 1));
+  checkBounty();
+  let embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * (1 + 0.1 * S.asc) * (S.wild ? 1.25 : 1) * (om("tide") ? 1.3 : 1) * (1 + 0.05 * offLv("ember")));
+  const notes = [];
+  if (S.bounty && S.bounty.done) { embers += BOUNTIES[S.bounty.id].r; meta.bounties = (meta.bounties || 0) + 1; notes.push(`Bounty: ${BOUNTIES[S.bounty.id].txt} (+${BOUNTIES[S.bounty.id].r} embers)`); }
+  if (won) { meta.bossWins = meta.bossWins || {}; meta.bossWins[S.boss] = 1; }
+  meta.feats = meta.feats || {};
+  for (const f of FEATS) if (!meta.feats[f.id] && f.ok(won)) { meta.feats[f.id] = 1; embers += f.r; notes.push(`Feat: <b>${f.name}</b>. ${f.txt} (+${f.r} embers)`); }
   meta.embers += embers;
   meta.bestScore = Math.max(meta.bestScore, S.score);
   if (S.wild) meta.wildBest = Math.max(meta.wildBest || 0, S.score);
-  const notes = [];
   if (won) {
     meta.wins++;
     if (S.wild) meta.wildWins = (meta.wildWins || 0) + 1;
@@ -1259,7 +1321,8 @@ function renderMap() {
   $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? "Jump: pick a room two floors down" : S.pos ? "Pick the next room" : "Pick your first room"}</span><span>next: ${stepCost()} oil</span></div>
     <div class="mapwrap" id="mapwrap"><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${lines}</svg>${labels}${html}</div></div>
     <div class="passive">${nb.name}: ${nb.rule}</div>
-    ${(S.omens || []).map(k => `<div class="passive omen"><b>${OMENS[k].name}</b> · ${OMENS[k].txt}</div>`).join("")}`;
+    ${(S.omens || []).map(k => `<div class="passive omen"><b>${OMENS[k].name}</b> · ${OMENS[k].txt}</div>`).join("")}
+    ${S.bounty ? (() => { const B = BOUNTIES[S.bounty.id], [h, n] = B.prog(); return `<div class="passive bounty">${S.bounty.done ? "✓ " : ""}<b>Bounty</b> · ${B.txt}${n > 1 && !S.bounty.done ? ` (${Math.min(h, n)}/${n})` : ""} · <span class="gold">+${B.r} embers</span></div>`; })() : ""}`;
   const w = $("mapwrap");
   w.style.scrollBehavior = "auto";
   w.scrollTop = Math.max(0, rowY(Math.max(1, S.row)) - w.clientHeight * 0.3);
@@ -1486,15 +1549,19 @@ function heroesHTML() {
 function unlocksHTML() {
   const cats = ["Heroes", "Relics", "Rooms", "Perks"];
   return `<div class="sec">Unlocks <span><button data-go="title">← back</button></span></div>
-    <h2>Spend your embers</h2><p>You have <b class="gold">${meta.embers} embers</b>. Every run earns more: one per floor reached, half per kill, twenty for a win.</p>
+    <h2>Spend your embers</h2><p>You have <b class="gold">${meta.embers} embers</b>. Every run earns more: one per floor reached, half per kill, twenty for a win, plus bounties and feats.</p>
     ${cats.map(c => `<div class="sec">${c}</div><div>${UNLOCKS.filter(u => u.cat === c).map(u => {
       const own = owned(u.id), reqOk = !u.req || owned(u.req), can = !own && reqOk && meta.embers >= u.cost;
       const right = own ? `<span class="r own">owned</span>` : !reqOk ? `<span class="r no">needs ${UNLOCKS.find(x => x.id === u.req).name}</span>` : `<span class="r">${u.cost}</span>`;
       return `<button class="pick" data-buy="${u.id}" ${can ? "" : "disabled"} style="${own ? "opacity:1" : ""}"><span class="g" style="color:${own ? "var(--moss)" : "var(--flame)"}">${own ? "✓" : "="}</span><span><b>${u.name}</b><div class="d">${u.txt}</div></span>${right}</button>`;
-    }).join("")}</div>`).join("")}`;
+    }).join("")}</div>`).join("")}
+    <div class="sec">Offerings <span>can be bought again</span></div><div>${OFFERINGS.map(o => {
+      const lv = offLv(o.id), maxed = lv >= o.max, c = o.cost(lv), can = !maxed && meta.embers >= c;
+      return `<button class="pick" data-offer="${o.id}" ${can ? "" : "disabled"} style="${maxed ? "opacity:1" : ""}"><span class="g" style="color:${maxed ? "var(--moss)" : "var(--flame)"}">${maxed ? "✓" : "+"}</span><span><b>${o.name} <span style="color:var(--dim);font-weight:400">${lv}/${o.max}</span></b><div class="d">${o.txt} Not in the daily.</div></span>${maxed ? `<span class="r own">maxed</span>` : `<span class="r">${c}</span>`}</button>`;
+    }).join("")}</div>`;
 }
 function codexHTML() {
-  const tabs = [["beasts", "Bestiary"], ["relics", "Relics"], ["runs", "Past runs"]];
+  const tabs = [["beasts", "Bestiary"], ["relics", "Relics"], ["feats", "Feats"], ["runs", "Past runs"]];
   let body = "";
   if (codexTab === "beasts") {
     const groups = [["The Crypt", m => m.tier === 1 && !m.elite && !m.boss], ["Drowned Caves", m => m.tier === 2 && !m.area && !m.elite && !m.boss], ["The Ossuary", m => m.area === 3 && !m.elite], ["Fungal Deep", m => m.tier === 3 && !m.elite && !m.boss], ["Elites", m => m.elite && !m.area], ["Bosses", m => m.boss]];
@@ -1507,6 +1574,11 @@ function codexHTML() {
     body = `<p>${seen} of ${total} relics found.</p><div class="codex">${Object.entries(RELICS).map(([k, r]) => meta.relicsSeen[k]
       ? `<div><span class="g" style="color:${r.style ? "#c3a8f0" : "#ffad42"}">=</span><span>${r.name}<small>${r.txt}</small></span></div>`
       : `<div class="unseen"><span class="g">=</span><span>unknown<small>${r.pack && !owned(r.pack) ? "locked" : "not yet found"}</small></span></div>`).join("")}</div>`;
+  } else if (codexTab === "feats") {
+    const got = FEATS.filter(f => (meta.feats || {})[f.id]).length;
+    body = `<p>${got} of ${FEATS.length} feats. ${meta.bounties || 0} bounties completed.</p><div class="codex">${FEATS.map(f => (meta.feats || {})[f.id]
+      ? `<div><span class="g" style="color:var(--moss)">✓</span><span>${f.name}<small>${f.txt}</small></span></div>`
+      : `<div class="unseen"><span class="g">·</span><span>${f.name}<small>${f.txt} +${f.r} embers</small></span></div>`).join("")}</div>`;
   } else {
     body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.wild ? " · wild" : ""}${h.daily ? " · daily" : ""}<small>${h.won ? `beat ${MONSTERS[h.boss].name}` : `fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`} · ${h.relics.length} relics · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>No runs yet. Your last twenty will show here.</p>`;
   }
@@ -1565,6 +1637,7 @@ function handle(b) {
   }
   if (ds.tab) { codexTab = ds.tab; return renderOverlay(); }
   if (ds.asc) { pendingAsc = clamp(pendingAsc + +ds.asc, 0, meta.ascMax); return renderOverlay(); }
+  if (ds.offer) { const o = OFFERINGS.find(x => x.id === ds.offer), lv = o ? offLv(o.id) : 0; if (o && lv < o.max && meta.embers >= o.cost(lv)) { meta.embers -= o.cost(lv); meta.lv = meta.lv || {}; meta.lv[o.id] = lv + 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
   if (ds.buy) { const u = UNLOCKS.find(x => x.id === ds.buy); if (u && !owned(u.id) && meta.embers >= u.cost && (!u.req || owned(u.req))) { meta.embers -= u.cost; meta.unl[u.id] = 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
   if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingWild ? 0 : pendingAsc, seed: pendingSeed, wild: pendingWild }); pendingSeed = null; screen = "none"; return render(); }
   if (ds.relic) { screen = "none"; return pickRelic(ds.relic); }
