@@ -152,7 +152,9 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .cmd:disabled { opacity: .38; cursor: default; }
 
 /* Log and pack */
-.log { display: flex; flex-direction: column; gap: 1px; font-size: .78rem; min-height: 3.6em; justify-content: flex-end; }
+/* Newest lines sit at the bottom; older ones are clipped (and faded) at the top instead of spilling over the stage. */
+.log { display: flex; flex-direction: column; gap: 1px; font-size: .78rem; min-height: 3.6em; max-height: 7.6em; flex: 0 0 auto; overflow: hidden; justify-content: flex-end;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.6em); mask-image: linear-gradient(to bottom, transparent, #000 1.6em); }
 .log div { color: var(--dim); }
 .log div:last-child { color: var(--ink); }
 .log div:last-child::before { content: "› "; color: var(--flame); }
