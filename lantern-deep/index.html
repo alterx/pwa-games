@@ -165,7 +165,8 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .pack .pg { font-family: var(--f-glyph); font-weight: 800; }
 .pack .empty { color: var(--line); }
 
-textarea.bk { width: 100%; min-height: 5.5em; margin: 6px 0; padding: 8px; background: var(--soot); color: var(--ink); border: 1px solid var(--line); font-family: var(--f-glyph); font-size: .7rem; line-height: 1.35; word-break: break-all; resize: vertical; }
+textarea.bk, input.bk { width: 100%; min-height: 5.5em; margin: 6px 0; padding: 8px; background: var(--soot); color: var(--ink); border: 1px solid var(--line); font-family: var(--f-glyph); font-size: .7rem; line-height: 1.35; word-break: break-all; resize: vertical; }
+input.seedin { min-height: 0; font-size: 1.1rem; letter-spacing: .2em; text-transform: uppercase; }
 
 /* Overlay screens */
 [hidden] { display: none !important; }
@@ -251,8 +252,13 @@ const BIOMES = [
   { name: "The Crypt",      col: "#b9a88c", rule: "No special rules. Learn the patterns." },
   { name: "Drowned Caves",  col: "#8cc6dc", rule: "Damp: even-numbered floors cost 1 extra oil." },
   { name: "Fungal Deep",    col: "#9fd35f", rule: "Spores: 1 in 4 rooms poisons you as you enter." },
+  { name: "The Ossuary",    col: "#d8cbb0", rule: "Restless: monsters slain here may rise once more at half health." },
 ];
-const biomeOf = row => row <= 5 ? 0 : row <= 10 ? 1 : 2;
+const biomeOf = row => row <= 5 ? 0 : row <= 10 ? 1 : 2;   // slot: first, middle or last five floors
+// Which area fills each slot. The middle slot is the Drowned Caves or, on some runs, the Ossuary.
+const areasOf = st => (st && st.areas) || [0, 1, 2];
+const areaOf = row => areasOf(S)[biomeOf(row)];
+const poolOf = row => areaOf(row) + 1;                          // ENC / ELITES key for that area
 
 const HEROES = {
   warden:   { name: "Warden",      col: "#e2d3b8", hp: 26, atk: 3, def: 1, oil: 12, items: ["potion"], skill: "bash",    txt: "Steady and armoured. Starts with a draught." },
@@ -292,6 +298,12 @@ const MONSTERS = {
   eel:     { name: "Cave Eel",          g: "e", col: "#5fb3b3", hp: 10, atk: 3, tier: 2, pat: ["atk", "pierce", "guard"], txt: "Strikes from under the water." },
   lamprey: { name: "Lamprey",           g: "l", col: "#8f9fb8", hp: 9,  atk: 3, tier: 2, pat: ["atk", "drain", "drain2"], txt: "Fastens on and drinks the light." },
   crab:    { name: "Tide Crab",         g: "k", col: "#d9825b", hp: 9,  atk: 3, tier: 2, armor: 2, pat: ["guard", "atk", "pierce"], txt: "Its shell turns blades. Bombs and fire crack it." },
+  // The Ossuary (alternate middle area)
+  ghast:   { name: "Ghast",             g: "h", col: "#c7d0a8", hp: 12, atk: 3, tier: 2, area: 3, pat: ["hex", "atk", "charge", "heavy"], txt: "Its touch takes the strength from your arm." },
+  archer:  { name: "Bone Archer",       g: "a", col: "#e2d3b8", hp: 8,  atk: 3, tier: 2, area: 3, pat: ["atk", "pierce", "pierce"], txt: "Arrows go round your guard." },
+  priest:  { name: "Candle Priest",     g: "q", col: "#ffd27a", hp: 10, atk: 2, tier: 2, area: 3, pat: ["healall", "drain", "atk"], txt: "Keeps the dead on their feet." },
+  charnel: { name: "Charnel Hound",     g: "n", col: "#b0a48a", hp: 11, atk: 3, tier: 2, area: 3, dark: true, pat: ["atk", "charge", "heavy"], txt: "Hunts by the smell of a dying lamp." },
+  robber:  { name: "Grave Robber",      g: "y", col: "#d9b44a", hp: 10, atk: 3, tier: 2, area: 3, pat: ["steal", "steal", "atk", "guard"], txt: "The dead don't need it. Neither do you." },
   // Fungal Deep
   wraith:  { name: "Wraith",            g: "W", col: "#a9d6e5", hp: 14, atk: 4, tier: 3, pat: ["drain", "atk", "charge", "heavy"], txt: "Cold hands reach for the flame." },
   ogre:    { name: "Tunnel Ogre",       g: "O", col: "#c08a62", hp: 20, atk: 5, tier: 3, pat: ["atk", "charge", "heavy", "stun"], txt: "Slow, and very strong." },
@@ -312,6 +324,8 @@ const MONSTERS = {
   keeper:  { name: "Gravekeeper",       g: "g", col: "#c9b98f", hp: 18, atk: 4, tier: 1, elite: true, summon: "bloat", pat: ["summon", "atk", "guard", "charge", "heavy"], txt: "Raises the swollen dead." },
   witch:   { name: "Tide Witch",        g: "T", col: "#6fc3c9", hp: 22, atk: 4, tier: 2, elite: true, pat: ["hex", "drain2", "atk", "charge", "heavy"], txt: "She drowns lanterns for sport." },
   bloom:   { name: "Pale Bloom",        g: "B", col: "#e8d9f0", hp: 24, atk: 4, tier: 3, elite: true, summon: "puff", pat: ["summon", "atk", "summon", "charge", "heavy"], txt: "Its seeds are already swelling." },
+  ossuarist: { name: "The Ossuarist",   g: "U", col: "#d8cbb0", hp: 22, atk: 4, tier: 2, area: 3, elite: true, summon: "skel", pat: ["summon", "atk", "charge", "heavy", "healall"], txt: "Arranges the bones. Sometimes they get up." },
+  colossus:{ name: "Bone Colossus",     g: "X", col: "#efe2c6", hp: 26, atk: 5, tier: 2, area: 3, elite: true, armor: 1, pat: ["guard", "charge", "heavy", "atk"], txt: "A thousand dead, stacked into one." },
   seer:    { name: "Ashen Seer",        g: "A", col: "#ef6b3a", hp: 22, atk: 5, tier: 3, elite: true, pat: ["hex", "burn", "stun", "atk", "heal"], txt: "Sees your next move and hates it." },
   // Bosses
   warden:  { name: "Warden of the Well", g: "&", col: "#ff5a4a", hp: 30, atk: 5, tier: 4, boss: true, pat: ["atk", "poison", "charge", "heavy", "guard", "pierce", "atk"], txt: "The thing at the bottom of the stairs." },
@@ -324,7 +338,8 @@ const ENC = {
   2: [["ghoul"], ["spider"], ["cultist"], ["hound"], ["mite"], ["bandit"], ["eel"], ["spider", "rat"], ["cultist", "bats"], ["mite", "imp"], ["eel", "jelly"], ["bandit", "imp"], ["lamprey"], ["crab"], ["lamprey", "bats"], ["crab", "eel"]],
   3: [["wraith"], ["ogre"], ["serpent"], ["golem"], ["drake"], ["lich"], ["myconid", "sporeling"], ["sporeling", "sporeling"], ["lich", "skel"], ["wraith", "moth"], ["golem", "mite"], ["root"], ["puff", "puff"], ["root", "sporeling"], ["puff", "serpent"]],
 };
-const ELITES = { 1: ["knight", "ratking", "keeper"], 2: ["queen", "captain", "witch"], 3: ["hulk", "seer", "bloom"] };
+ENC[4] = [["ghast"], ["archer"], ["priest", "skel"], ["charnel"], ["robber"], ["archer", "archer"], ["ghast", "priest"], ["robber", "bats"], ["charnel", "archer"], ["priest", "ghast"]];
+const ELITES = { 1: ["knight", "ratking", "keeper"], 2: ["queen", "captain", "witch"], 3: ["hulk", "seer", "bloom"], 4: ["ossuarist", "colossus"] };
 const BOSSES = ["warden", "eater", "mother", "bell"];
 
 const ITEMS = {
@@ -540,7 +555,27 @@ const intentOf = (m, ahead = 0) => MB(m).pat[(m.pi + ahead) % MB(m).pat.length];
 // =====================================================================
 // Map generation (seeded, so the daily dungeon is the same for everyone)
 // =====================================================================
-function genMap(seed, bossKey, eventPool) {
+// A map is re-rolled if, from some room, every way forward goes more than MAX_DRY floors without a
+// campfire or peddler, if two elites sit back to back, or if one path holds more than MAX_ELITES elites.
+const MAX_DRY = 7, MAX_ELITES = 3;
+function mapFair(nodes) {
+  const all = Object.values(nodes), near = {}, els = {};
+  for (const n of all.slice().sort((a, b) => b.row - a.row)) {   // bottom-up: floors to the nearest rest
+    const rest = n.type === "fire" || n.type === "shop" || n.type === "boss";
+    near[n.id] = rest ? 0 : 1 + Math.min(...n.next.map(id => near[id]));
+    if (near[n.id] > MAX_DRY) return false;
+  }
+  for (const n of all.slice().sort((a, b) => a.row - b.row)) {   // top-down: most elites on a path
+    const e = (els[n.id] || 0) + (n.type === "elite" ? 1 : 0);
+    if (e > MAX_ELITES) return false;
+    for (const id of n.next) {
+      if (n.type === "elite" && nodes[id].type === "elite") return false;
+      els[id] = Math.max(els[id] || 0, e);
+    }
+  }
+  return true;
+}
+function genMap(seed, bossKey, eventPool, areas = [0, 1, 2]) {
   const g = mulberry(seed ^ 0x51ED27), gi = n => Math.floor(g() * n), gp = a => a[gi(a.length)];
   const nodes = {};
   const get = (r, l) => { const id = `${r}-${l}`; return nodes[id] || (nodes[id] = { id, row: r, lane: l, next: [] }); };
@@ -562,9 +597,12 @@ function genMap(seed, bossKey, eventPool) {
   nodes.boss = boss;
   Object.values(nodes).forEach(n => { if (n.row === ROWS - 1) n.next = ["boss"]; });
   const weights = r => [["monster", 44], ["event", 14], ["elite", r >= 4 ? 9 : 0], ["fire", r >= 5 && r !== 13 ? 7 : 0], ["shop", 7], ["trap", 8], ["chest", 6], ["shrine", 5]];
+  const FIELDS = ["type", "enc", "trap", "gold", "item", "mimic", "ev", "hide"];
+  for (let attempt = 0; attempt < 40; attempt++) {
+  for (const n of Object.values(nodes)) if (n.id !== "boss") FIELDS.forEach(f => delete n[f]);
   for (const n of Object.values(nodes)) {
     if (n.type) continue;
-    const t = biomeOf(n.row) + 1;
+    const t = biomeOf(n.row) + 1, pk = areas[biomeOf(n.row)] + 1;
     if (n.row === 1) n.type = "monster";
     else if (n.row === 8) n.type = "vault";
     else if (n.row === ROWS - 1) n.type = "fire";
@@ -572,12 +610,14 @@ function genMap(seed, bossKey, eventPool) {
       const w = weights(n.row), tot = w.reduce((s, x) => s + x[1], 0); let r = g() * tot;
       n.type = "monster"; for (const [k, v] of w) { if ((r -= v) < 0) { n.type = k; break; } }
     }
-    if (n.type === "monster") n.enc = gp(ENC[t]).slice();
-    if (n.type === "elite") n.enc = [gp(ELITES[t])];
+    if (n.type === "monster") n.enc = gp(ENC[pk]).slice();
+    if (n.type === "elite") n.enc = [gp(ELITES[pk])];
     if (n.type === "trap") { n.trap = gi(3); n.gold = 3 + gi(4) * t; }
     if (n.type === "chest") { n.gold = 5 + gi(5) * t; n.item = g() < 0.45 ? gp(["potion", "bomb", "smoke", "firepot", "knives", "antidote"]) : null; n.mimic = n.row > 3 && g() < 0.2; }
     if (n.type === "event") n.ev = gp(eventPool);
     if (!["elite", "vault", "fire"].includes(n.type) && n.row > 1 && g() < 0.2) n.hide = true;
+  }
+  if (mapFair(nodes)) break;
   }
   const rows = Array.from({ length: ROWS + 1 }, () => []);
   Object.values(nodes).forEach(n => rows[n.row].push(n.id));
@@ -590,10 +630,10 @@ function genMap(seed, bossKey, eventPool) {
 // =====================================================================
 function newRun(heroKey, opts = {}) {
   const daily = opts.daily || null;
-  const seed = daily ? hashStr("lantern-deep:" + daily) : (Math.random() * 4294967296) >>> 0;
+  const seed = daily ? hashStr("lantern-deep:" + daily) : opts.seed != null ? opts.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
   const h = HEROES[heroKey], asc = daily ? 0 : (opts.asc || 0), perks = !daily;
   S = {
-    v: 3, seed, rs: (seed ^ 0x9E3779B9) >>> 0, daily, hero: heroKey, asc,
+    v: 3, seed, rs: (seed ^ 0x9E3779B9) >>> 0, daily, hero: heroKey, asc, seeded: opts.seed != null && !daily,
     hp: h.hp, maxHp: h.hp, atk: h.atk, def: h.def, oil: h.oil, maxOil: h.oil, gold: 0, poison: 0,
     st: { burn: 0, stun: 0, weak: 0 }, corrode: 0, riposte: 0, strikes: 0, mortify: false, skillUsed: false,
     items: h.items.slice(), relics: [], row: 0, pos: null, trail: [], jump: false,
@@ -611,12 +651,15 @@ function newRun(heroKey, opts = {}) {
   S.items = S.items.slice(0, cap());
   const g = mulberry(seed);
   S.boss = BOSSES[Math.floor(g() * BOSSES.length)];
+  S.areas = [0, g() < 0.4 ? 3 : 1, 2];
   const evPool = Object.keys(EVENTS).filter(k => packOpen(EVENTS[k].pack));
-  S.map = genMap(seed, S.boss, evPool);
+  S.map = genMap(seed, S.boss, evPool, S.areas);
   if (heroKey === "penitent") { for (let i = 0; i < 2; i++) { const p = relicPool(); if (p.length) gainRelic(pick(p), true); } }
   say(daily ? `Daily descent for ${daily}. Everyone gets this same dungeon today.` : "The stairs go down into the dark. Choose your first room.");
   meta.runs++; saveMeta(); save();
 }
+const seedCode = n => (n >>> 0).toString(36).toUpperCase().padStart(7, "0");
+const parseSeed = t => { const c = String(t || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, ""); if (!c || c.length > 7) return null; const n = parseInt(c, 36); return Number.isFinite(n) && n <= 0xFFFFFFFF ? n >>> 0 : null; };
 function save() { if (S && S.phase !== "over") store.set(RUN, S); }
 const say = h => { S.msgs.push(h); if (S.msgs.length > 4) S.msgs.shift(); };
 function relicPool() { return Object.keys(RELICS).filter(r => !S.relics.includes(r) && packOpen(RELICS[r].pack)); }
@@ -630,7 +673,7 @@ function reachable() {
 function stepCost() {
   let c = has("wick") && S.row % 3 === 2 ? 0 : 1;            // cost to enter the next floor
   const nr = S.row + (S.jump ? 2 : 1);
-  if (biomeOf(nr) === 1 && nr % 2 === 0) c += 1;
+  if (areaOf(nr) === 1 && nr % 2 === 0) c += 1;
   if (S.asc >= 10 && nr % 5 === 0) c += 1;
   return c;
 }
@@ -660,7 +703,7 @@ function chooseNode(id) {
   parts.push(spendOil(stepCost()));
   if (S.jump) { S.jump = false; hurt(6, "the fall"); parts.push(`You land hard: <span class="dmg">−6</span>.`); }
   if (S.poison > 0) { S.poison--; hurt(1, "poison"); parts.push(`Poison <span class="dmg">−1</span>.`); }
-  if (biomeOf(n.row) === 2 && R() < 0.25) { S.poison += 1; parts.push("Spores drift down. Poison 1."); }
+  if (areaOf(n.row) === 2 && R() < 0.25) { S.poison += 1; parts.push("Spores drift down. Poison 1."); }
   if (has("ledger")) addGold(1);
   S.pos = id; S.row = n.row; n.visited = true; S.trail.push(id);
   S.path += nodeLook(n, true)[0][0];
@@ -842,6 +885,11 @@ function reap(parts) {
       if (m.stolen) room.loot += m.stolen;
       continue;
     }
+    if (areaOf(S.row) === 3 && !m.risen && !b.elite && !b.boss && R() < 0.33) {
+      const hp = Math.max(2, Math.ceil(m.maxHp / 2));
+      out.push({ ...m, hp, maxHp: hp, risen: true, pi: 0, st: { poison: 0, burn: 0, bleed: 0, stun: 0, weak: 0 } });
+      parts.push(`<b>The ${b.name} rises again.</b>`); continue;
+    }
     S.kills++; meta.kills[m.key] = (meta.kills[m.key] || 0) + 1;
     room.loot += goldMul(2 + b.tier * 2 + rnd(3 + b.tier * 2)) + m.stolen;
     parts.push(`<b>${b.name} falls.</b>`);
@@ -998,7 +1046,7 @@ function eventAction(id) {
       const roll = rnd(3);
       if (roll === 0) { say(`The prisoner presses a relic into your hand and runs. ${m}`); return offerRelics(2); }
       if (roll === 1) { addGold(goldMul(8)); if (S.items.length < cap()) S.items.push("potion"); say(`The prisoner thanks you with gold and a draught. ${m}`); return leaveRoom(); }
-      startFight([pick(ENC[biomeOf(S.row) + 1].filter(e => e.length === 1))[0]], `The prisoner was never human. ${m}`);
+      startFight([pick(ENC[poolOf(S.row)].filter(e => e.length === 1))[0]], `The prisoner was never human. ${m}`);
       save(); return render();
     }
     case "well:drink":
@@ -1029,7 +1077,7 @@ function eventAction(id) {
     case "shrooms:dry": S.items.push("antidote"); say("You dry the caps into an antidote."); return leaveRoom();
     case "oracle:reveal": S.gold -= 5; Object.values(S.map.nodes).forEach(n => n.hide = false); say("She names every room below. The map is clear."); return leaveRoom();
     case "bell:ring":
-      startFight([pick(ELITES[biomeOf(S.row) + 1])], "<b>Something rises to the toll.</b>", { elite: true });
+      startFight([pick(ELITES[poolOf(S.row)])], "<b>Something rises to the toll.</b>", { elite: true });
       save(); return render();
     case "bell:cut": { const m = spendOil(2); const g = addGold(goldMul(12)); say(`The bell drops into the dark. <span class="gold">+${g} gold</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
     case "chart:charts": Object.values(S.map.nodes).forEach(n => n.hide = false); addGold(5); say(`Her charts name every room below. <span class="gold">+5 gold</span>.`); return leaveRoom();
@@ -1116,8 +1164,8 @@ function renderMap() {
   }
   let labels = "";
   for (let r = 1; r <= ROWS; r++) labels += `<span class="rowlbl ${r === S.row ? "now" : ""}" style="top:${rowY(r)}px">${r}</span>`;
-  BIOMES.forEach((b, i) => { labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 36}px;color:${b.col}"><span>${b.name}</span></div>`; });
-  const nb = BIOMES[biomeOf(Math.min(ROWS, S.row + 1))];
+  areasOf(S).forEach((a, i) => { const b = BIOMES[a]; labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 36}px;color:${b.col}"><span>${b.name}</span></div>`; });
+  const nb = BIOMES[areaOf(Math.min(ROWS, S.row + 1))];
   $("stage").className = "stage";
   $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? "Jump: pick a room two floors down" : S.pos ? "Pick the next room" : "Pick your first room"}</span><span>next: ${stepCost()} oil</span></div>
     <div class="mapwrap" id="mapwrap"><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${lines}</svg>${labels}${html}</div></div>
@@ -1135,7 +1183,7 @@ function renderFight() {
     const b = MB(m), it = intentOf(m), [lbl, f] = INTENTS[it];
     const then = S.foresight ? `<span class="then"> · then ${INTENTS[intentOf(m, 1)][0].toLowerCase()}</span>` : "";
     const line = m.st.stun ? `<span class="lbl">Next</span>stunned, does nothing` : `<span class="lbl">Next</span>${lbl}: ${f(monsterDamage(m, it), m)}${then}`;
-    const pas = [b.armor ? `armour ${b.armor}` : "", b.dark ? "hungry for dark" : "", m.split ? "splits" : "", m.stolen ? `holds ${m.stolen} of your gold` : ""].filter(Boolean);
+    const pas = [m.risen ? "risen" : "", b.armor ? `armour ${b.armor}` : "", b.dark ? "hungry for dark" : "", m.split ? "splits" : "", m.stolen ? `holds ${m.stolen} of your gold` : ""].filter(Boolean);
     return `<button class="foe ${i === room.target && room.mons.length > 1 ? "sel" : ""}" data-target="${i}">${glyph(b.g, b.col)}<span>
       <span class="nm"><b>${b.name}</b><span class="v">${Math.max(0, m.hp)}/${m.maxHp}</span></span>
       <span class="cells">${cells(m.hp, m.maxHp, 14)}</span>
@@ -1201,7 +1249,7 @@ function renderRoom() {
 function render() {
   if (!S) return;
   keyN = 0;
-  const b = BIOMES[biomeOf(Math.max(1, S.row))];
+  const b = BIOMES[areaOf(Math.max(1, S.row))];
   $("where").innerHTML = S.row ? `floor <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `the stairs${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
   $("hpCells").innerHTML = cells(S.hp, S.maxHp);
   $("hpTxt").textContent = `${Math.max(0, S.hp)}/${S.maxHp}`;
@@ -1239,6 +1287,7 @@ function renderOverlay() {
   else if (screen === "unlocks") h = unlocksHTML();
   else if (screen === "codex") h = codexHTML();
   else if (screen === "backup") h = backupHTML();
+  else if (screen === "seed") h = seedHTML();
   else if (screen === "relic") h = relicHTML();
   else if (screen === "over") h = overHTML();
   $("panel").innerHTML = h;
@@ -1266,6 +1315,7 @@ function titleHTML() {
       ${saved ? ui("t-resume", `Resume`, `${HEROES[saved.hero].name}, floor ${saved.row || 1}${saved.daily ? ", daily" : ""}`, { hot: true }) : ""}
       ${ui("t-new", "New descent", "choose a hero", { hot: !saved })}
       ${ui("t-daily", `Daily descent · ${d}`, done ? `done: ${done.score} pts. Replay for practice` : `${dh.name}, same dungeon for everyone`)}
+      ${ui("t-seed", "Play a seed", "replay a friend's dungeon")}
       ${ui("t-unlocks", "Unlocks", `<span class="gold">${meta.embers} embers</span>`)}
       ${ui("t-codex", "Codex", "bestiary, relics, past runs")}
       ${ui("t-backup", "Save backup", "export or import progress")}
@@ -1316,6 +1366,15 @@ function backupHTML() {
     <textarea class="bk" id="bkIn" placeholder="Paste a backup code here" aria-label="Paste a backup code"></textarea>
     <div class="cmds">${cmd("t-import", "Import save", "replaces progress here")}</div>`;
 }
+let pendingSeed = null, seedMsg = "";
+function seedHTML() {
+  return `<div class="sec">Play a seed <span><button data-go="title">← back</button></span></div>
+    <h2>Same dungeon, your hero</h2>
+    <p>Every run shows its seed at the end. Enter one to get the same map, rooms, monsters and boss. Ascension and your unlocks still apply.</p>
+    <input class="bk seedin" id="seedIn" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 1F3K9QZ" aria-label="Seed code">
+    ${seedMsg ? `<p class="info">${seedMsg}</p>` : ""}
+    <div class="cmds">${cmd("t-seedgo", "Choose a hero", "for this seed", { hot: true })}</div>`;
+}
 function heroesHTML() {
   const list = Object.keys(HEROES).map(k => {
     const h = HEROES[k], ok = heroOk(k), n = K(), u = UNLOCKS.find(x => x.id === h.unlock);
@@ -1324,7 +1383,7 @@ function heroesHTML() {
   const asc = meta.ascMax ? `<div class="sec">Ascension <span>harder runs, more embers</span></div>
     <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="Lower ascension">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="Raise ascension">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? `+${pendingAsc * 10}% score and embers` : "normal"}</span></div>
     ${pendingAsc ? `<ol class="asc">${ASC.slice(1, pendingAsc + 1).map(a => `<li>${a}</li>`).join("")}</ol>` : ""}` : "";
-  return `<div class="sec">New descent <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${asc}<div>${list}</div>`;
+  return `<div class="sec">${pendingSeed != null ? `Seed ${seedCode(pendingSeed)}` : "New descent"} <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${asc}<div>${list}</div>`;
 }
 function unlocksHTML() {
   const cats = ["Heroes", "Relics", "Rooms", "Perks"];
@@ -1340,7 +1399,7 @@ function codexHTML() {
   const tabs = [["beasts", "Bestiary"], ["relics", "Relics"], ["runs", "Past runs"]];
   let body = "";
   if (codexTab === "beasts") {
-    const groups = [["The Crypt", m => m.tier === 1 && !m.elite && !m.boss], ["Drowned Caves", m => m.tier === 2 && !m.elite && !m.boss], ["Fungal Deep", m => m.tier === 3 && !m.elite && !m.boss], ["Elites", m => m.elite], ["Bosses", m => m.boss]];
+    const groups = [["The Crypt", m => m.tier === 1 && !m.elite && !m.boss], ["Drowned Caves", m => m.tier === 2 && !m.area && !m.elite && !m.boss], ["The Ossuary", m => m.area === 3 && !m.elite], ["Fungal Deep", m => m.tier === 3 && !m.elite && !m.boss], ["Elites", m => m.elite && !m.area], ["Bosses", m => m.boss]];
     const total = Object.keys(MONSTERS).length, seen = Object.keys(MONSTERS).filter(k => meta.kills[k]).length;
     body = `<p>${seen} of ${total} creatures recorded.</p>` + groups.map(([n, f]) => `<div class="sec">${n}</div><div class="codex">${Object.entries(MONSTERS).filter(([, m]) => f(m)).map(([k, m]) => meta.kills[k]
       ? `<div>${glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} slain · ${m.txt}</small></span></div>`
@@ -1359,7 +1418,7 @@ function relicHTML() {
   return `<div class="sec">Spoils</div><h2>Take one relic</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">changes how you play</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
 }
 function shareText() {
-  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
+  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ` · seed ${seedCode(S.seed)}`}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
 }
 function overHTML() {
   const o = lastOver || { embers: 0, notes: [] };
@@ -1372,6 +1431,7 @@ function overHTML() {
       <span>Gold</span><span>${S.gold}</span>
       <span>Relics</span><span>${S.relics.length}</span>
       <span>Score</span><span>${S.score}${S.asc ? ` (asc ${S.asc})` : ""}</span>
+      <span>Seed</span><span><b>${seedCode(S.seed)}</b></span>
       <span>Embers earned</span><span class="gold">+${o.embers}</span>
     </div>
     ${o.notes.map(n => `<p class="unlocked-note">${n}</p>`).join("")}
@@ -1407,12 +1467,14 @@ function handle(b) {
   if (ds.tab) { codexTab = ds.tab; return renderOverlay(); }
   if (ds.asc) { pendingAsc = clamp(pendingAsc + +ds.asc, 0, meta.ascMax); return renderOverlay(); }
   if (ds.buy) { const u = UNLOCKS.find(x => x.id === ds.buy); if (u && !owned(u.id) && meta.embers >= u.cost && (!u.req || owned(u.req))) { meta.embers -= u.cost; meta.unl[u.id] = 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
-  if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingAsc }); screen = "none"; return render(); }
+  if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingAsc, seed: pendingSeed }); pendingSeed = null; screen = "none"; return render(); }
   if (ds.relic) { screen = "none"; return pickRelic(ds.relic); }
   if (ds.act && ds.act.startsWith("t-")) {
     const a = ds.act.slice(2);
     if (a === "resume") { S = store.get(RUN, null); screen = "none"; return render(); }
-    if (a === "new") { screen = "heroes"; return renderOverlay(); }
+    if (a === "new") { pendingSeed = null; screen = "heroes"; return renderOverlay(); }
+    if (a === "seed") { seedMsg = ""; screen = "seed"; renderOverlay(); const i = $("seedIn"); if (i) i.focus(); return; }
+    if (a === "seedgo") { const n = parseSeed($("seedIn") && $("seedIn").value); if (n == null) { seedMsg = "Seeds are up to 7 letters and numbers."; return renderOverlay(); } pendingSeed = n; screen = "heroes"; return renderOverlay(); }
     if (a === "daily") return startDaily();
     if (a === "unlocks" || a === "codex") { screen = a; return renderOverlay(); }
     if (a === "backup") { screen = "backup"; bkOut = ""; bkMsg = ""; return renderOverlay(); }
@@ -1435,6 +1497,7 @@ function handle(b) {
 document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id !== "menuBtn") handle(b); });
 $("menuBtn").addEventListener("click", () => { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); });
 document.addEventListener("keydown", e => {
+  if (e.target && e.target.id === "seedIn" && e.key === "Enter") { e.preventDefault(); return handle($("panel").querySelector('[data-act="t-seedgo"]')); }
   if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
   const scope = $("overlay").hidden ? $("stage") : $("panel");
   if (/^[1-9]$/.test(e.key)) { const b = scope.querySelector(`[data-k="${e.key}"]`); if (b) { e.preventDefault(); handle(b); } }
