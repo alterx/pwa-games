@@ -164,6 +164,7 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .pack .empty { color: var(--line); }
 
 /* Overlay screens */
+[hidden] { display: none !important; }
 .overlay { position: fixed; inset: 0; z-index: 20; background: var(--soot); display: flex; justify-content: center; align-items: flex-start; overflow-y: auto;
   padding-top: calc(env(safe-area-inset-top, 0px) + 20px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
