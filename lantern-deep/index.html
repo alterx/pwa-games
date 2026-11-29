@@ -165,6 +165,8 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .pack .pg { font-family: var(--f-glyph); font-weight: 800; }
 .pack .empty { color: var(--line); }
 
+textarea.bk { width: 100%; min-height: 5.5em; margin: 6px 0; padding: 8px; background: var(--soot); color: var(--ink); border: 1px solid var(--line); font-family: var(--f-glyph); font-size: .7rem; line-height: 1.35; word-break: break-all; resize: vertical; }
+
 /* Overlay screens */
 [hidden] { display: none !important; }
 .overlay { position: fixed; inset: 0; z-index: 20; background: var(--soot); display: flex; justify-content: center; align-items: flex-start; overflow-y: auto;
@@ -277,6 +279,8 @@ const MONSTERS = {
   imp:     { name: "Pickpocket Imp",    g: "i", col: "#e0604f", hp: 6,  atk: 2, tier: 1, pat: ["steal", "atk", "steal"], txt: "Grabs your gold. Kill it to get it back." },
   jelly:   { name: "Splitting Jelly",   g: "J", col: "#4fc1b5", hp: 8,  atk: 2, tier: 1, split: 1, pat: ["atk", "atk", "guard"], txt: "Cut it down and there are two." },
   moth:    { name: "Grave Moth",        g: "v", col: "#e6d36b", hp: 6,  atk: 3, tier: 1, pat: ["evade", "atk", "drain"], txt: "Hard to hit while it flutters." },
+  bloat:   { name: "Bloated Corpse",    g: "o", col: "#a3bd6a", hp: 8,  atk: 2, tier: 1, pat: ["atk", "charge", "burst"], txt: "Kill it before it bursts, or guard." },
+  wisp:    { name: "Candle Wisp",       g: "w", col: "#ffd27a", hp: 4,  atk: 2, tier: 1, pat: ["drain", "evade", "atk"], txt: "A stolen flame. It wants yours." },
   // Drowned Caves
   ghoul:   { name: "Ghoul",             g: "Z", col: "#a3bd6a", hp: 12, atk: 3, tier: 2, pat: ["atk", "charge", "heavy"], txt: "Winds up a terrible swing." },
   spider:  { name: "Well Spider",       g: "s", col: "#b7a6d8", hp: 10, atk: 3, tier: 2, pat: ["poison", "atk", "guard"], txt: "Venom lingers between rooms." },
@@ -286,6 +290,8 @@ const MONSTERS = {
   mite:    { name: "Rust Mite",         g: "x", col: "#c4703f", hp: 9,  atk: 3, tier: 2, pat: ["corrode", "atk", "atk"], txt: "Eats through armour." },
   bandit:  { name: "Tunnel Bandit",     g: "p", col: "#d9b44a", hp: 12, atk: 3, tier: 2, pat: ["steal", "atk", "guard", "atk"], txt: "Wants your purse more than your life." },
   eel:     { name: "Cave Eel",          g: "e", col: "#5fb3b3", hp: 10, atk: 3, tier: 2, pat: ["atk", "pierce", "guard"], txt: "Strikes from under the water." },
+  lamprey: { name: "Lamprey",           g: "l", col: "#8f9fb8", hp: 9,  atk: 3, tier: 2, pat: ["atk", "drain", "drain2"], txt: "Fastens on and drinks the light." },
+  crab:    { name: "Tide Crab",         g: "k", col: "#d9825b", hp: 9,  atk: 3, tier: 2, armor: 2, pat: ["guard", "atk", "pierce"], txt: "Its shell turns blades. Bombs and fire crack it." },
   // Fungal Deep
   wraith:  { name: "Wraith",            g: "W", col: "#a9d6e5", hp: 14, atk: 4, tier: 3, pat: ["drain", "atk", "charge", "heavy"], txt: "Cold hands reach for the flame." },
   ogre:    { name: "Tunnel Ogre",       g: "O", col: "#c08a62", hp: 20, atk: 5, tier: 3, pat: ["atk", "charge", "heavy", "stun"], txt: "Slow, and very strong." },
@@ -295,25 +301,31 @@ const MONSTERS = {
   lich:    { name: "Bone Lich",         g: "L", col: "#c3a8f0", hp: 15, atk: 4, tier: 3, pat: ["hex", "atk", "drain", "heal"], txt: "Its curse weakens your next blow." },
   myconid: { name: "Myconid",           g: "M", col: "#c9a46b", hp: 14, atk: 3, tier: 3, pat: ["healall", "atk", "charge", "heavy"], txt: "Tends the spores around it." },
   sporeling: { name: "Sporeling",       g: "f", col: "#b5d37a", hp: 6,  atk: 2, tier: 3, split: 1, pat: ["poison", "atk"], txt: "Bursts into more of itself." },
+  puff:    { name: "Puffball",          g: "u", col: "#d8c98a", hp: 7,  atk: 2, tier: 3, pat: ["poison", "poison", "burst"], txt: "Swells with every breath it takes." },
+  root:    { name: "Root Horror",       g: "Y", col: "#a08a62", hp: 18, atk: 4, tier: 3, armor: 1, pat: ["guard", "charge", "heavy", "stun"], txt: "The deep grew a fist." },
   // Elites
   knight:  { name: "Bone Knight",       g: "K", col: "#efe2c6", hp: 18, atk: 5, tier: 1, elite: true, pat: ["guard", "atk", "charge", "heavy"], txt: "A knight who forgot how to die." },
   ratking: { name: "Rat King",          g: "R", col: "#b98b5e", hp: 16, atk: 3, tier: 1, elite: true, summon: "rat", pat: ["summon", "atk", "charge", "heavy"], txt: "Never alone for long." },
   queen:   { name: "Hollow Queen",      g: "Q", col: "#d39be6", hp: 24, atk: 5, tier: 2, elite: true, pat: ["drain", "atk", "heal", "charge", "heavy"], txt: "She keeps the caves dark." },
   captain: { name: "Drowned Captain",   g: "C", col: "#5fb3b3", hp: 22, atk: 4, tier: 2, elite: true, pat: ["steal", "pierce", "guard", "charge", "heavy"], txt: "Still collecting his tolls." },
   hulk:    { name: "Spore Hulk",        g: "H", col: "#9fd35f", hp: 26, atk: 5, tier: 3, elite: true, armor: 1, pat: ["poison", "atk", "charge", "heavy", "healall"], txt: "More fungus than flesh." },
+  keeper:  { name: "Gravekeeper",       g: "g", col: "#c9b98f", hp: 18, atk: 4, tier: 1, elite: true, summon: "bloat", pat: ["summon", "atk", "guard", "charge", "heavy"], txt: "Raises the swollen dead." },
+  witch:   { name: "Tide Witch",        g: "T", col: "#6fc3c9", hp: 22, atk: 4, tier: 2, elite: true, pat: ["hex", "drain2", "atk", "charge", "heavy"], txt: "She drowns lanterns for sport." },
+  bloom:   { name: "Pale Bloom",        g: "B", col: "#e8d9f0", hp: 24, atk: 4, tier: 3, elite: true, summon: "puff", pat: ["summon", "atk", "summon", "charge", "heavy"], txt: "Its seeds are already swelling." },
   seer:    { name: "Ashen Seer",        g: "A", col: "#ef6b3a", hp: 22, atk: 5, tier: 3, elite: true, pat: ["hex", "burn", "stun", "atk", "heal"], txt: "Sees your next move and hates it." },
   // Bosses
   warden:  { name: "Warden of the Well", g: "&", col: "#ff5a4a", hp: 30, atk: 5, tier: 4, boss: true, pat: ["atk", "poison", "charge", "heavy", "guard", "pierce", "atk"], txt: "The thing at the bottom of the stairs." },
   eater:   { name: "The Lantern Eater", g: "Ω", col: "#ffad42", hp: 32, atk: 5, tier: 4, boss: true, pat: ["drain2", "atk", "stun", "charge", "heavy", "drain2", "guard"], txt: "It came for your light, not you." },
+  bell:    { name: "The Hollow Bell",   g: "Θ", col: "#c9a46b", hp: 33, atk: 5, tier: 4, boss: true, pat: ["stun", "atk", "drain", "charge", "heavy", "hex", "pierce"], txt: "Every toll drowns a little more light." },
   mother:  { name: "Mother of Spores",  g: "Ψ", col: "#9fd35f", hp: 34, atk: 4, tier: 4, boss: true, summon: "sporeling", pat: ["summon", "poison", "atk", "healall", "charge", "heavy"], txt: "The whole deep is her body." },
 };
 const ENC = {
-  1: [["rat"], ["bats"], ["skel"], ["slime"], ["imp"], ["jelly"], ["moth"], ["rat", "rat"], ["bats", "imp"], ["skel", "rat"], ["moth", "bats"]],
-  2: [["ghoul"], ["spider"], ["cultist"], ["hound"], ["mite"], ["bandit"], ["eel"], ["spider", "rat"], ["cultist", "bats"], ["mite", "imp"], ["eel", "jelly"], ["bandit", "imp"]],
-  3: [["wraith"], ["ogre"], ["serpent"], ["golem"], ["drake"], ["lich"], ["myconid", "sporeling"], ["sporeling", "sporeling"], ["lich", "skel"], ["wraith", "moth"], ["golem", "mite"]],
+  1: [["rat"], ["bats"], ["skel"], ["slime"], ["imp"], ["jelly"], ["moth"], ["rat", "rat"], ["bats", "imp"], ["skel", "rat"], ["moth", "bats"], ["bloat"], ["wisp"], ["wisp", "rat"], ["bloat", "skel"]],
+  2: [["ghoul"], ["spider"], ["cultist"], ["hound"], ["mite"], ["bandit"], ["eel"], ["spider", "rat"], ["cultist", "bats"], ["mite", "imp"], ["eel", "jelly"], ["bandit", "imp"], ["lamprey"], ["crab"], ["lamprey", "bats"], ["crab", "eel"]],
+  3: [["wraith"], ["ogre"], ["serpent"], ["golem"], ["drake"], ["lich"], ["myconid", "sporeling"], ["sporeling", "sporeling"], ["lich", "skel"], ["wraith", "moth"], ["golem", "mite"], ["root"], ["puff", "puff"], ["root", "sporeling"], ["puff", "serpent"]],
 };
-const ELITES = { 1: ["knight", "ratking"], 2: ["queen", "captain"], 3: ["hulk", "seer"] };
-const BOSSES = ["warden", "eater", "mother"];
+const ELITES = { 1: ["knight", "ratking", "keeper"], 2: ["queen", "captain", "witch"], 3: ["hulk", "seer", "bloom"] };
+const BOSSES = ["warden", "eater", "mother", "bell"];
 
 const ITEMS = {
   potion:   { name: "Draught",  g: "!", col: "#e0493c", txt: "Heal 8." },
@@ -348,6 +360,10 @@ const RELICS = {
   salts:    { name: "Smelling Salts",    txt: "You can't be stunned.", pack: "alchemy" },
   blood:    { name: "Blood Wick",        txt: "Oil is never spent. You pay in health instead, 1 per oil.", pack: "rites", style: true },
   torc:     { name: "Berserker Torc",    txt: "+1 attack for every 5 health you are missing.", pack: "rites", style: true },
+  lens:     { name: "Mirror Lens",       txt: "+2 attack while your lantern is at least half full.", pack: "light" },
+  censer:   { name: "Oil Censer",        txt: "Guarding refills 1 oil, up to 3 times a fight.", pack: "light" },
+  soot:     { name: "Smoked Glass",      txt: "The dark bites half as hard when your oil runs dry.", pack: "light" },
+  lure:     { name: "Moth Lure",         txt: "Every kill refills 1 oil.", pack: "light" },
 };
 const TRAPS = [
   { name: "Spike Pit", base: 3, txt: "A false floor over iron spikes." },
@@ -371,6 +387,7 @@ const INTENTS = {
   hex:     ["Hex",         d => `hits for <b>${d}</b>, weakens your next strike`],
   burn:    ["Fire",        d => `hits for <b>${d}</b>, burn 2`],
   stun:    ["Slam",        d => `hits for <b>${d}</b>, stuns you`],
+  burst:   ["Burst",       d => `explodes for <b>${d}</b>, and is gone`],
   summon:  ["Call",        (d, m) => `calls a ${MONSTERS[MB(m).summon].name.toLowerCase()}`],
 };
 const EVENTS = {
@@ -403,6 +420,17 @@ const EVENTS = {
             opts: [{ id: "reveal", n: "Pay 5 gold", d: "She names what waits behind every shut door.", need: () => S.gold >= 5 },
                    { id: "fore", n: "Pay 12 gold", d: "See each monster's move after next, for the rest of the run.", need: () => S.gold >= 12 && !S.foresight }] },
 };
+Object.assign(EVENTS, {
+  bell:   { name: "The Drowned Bell", pack: "flooded", txt: "A bronze bell hangs over black water. Something below is waiting for it to ring.",
+            opts: [{ id: "ring", n: "Ring it", d: "Something answers. Beat it for a relic." },
+                   { id: "cut", n: "Cut it down", d: "Sell the bronze: +12 gold. Costs 2 oil." }] },
+  chart:  { name: "The Cartographer", pack: "flooded", txt: "A dead mapmaker, still clutching her charts.",
+            opts: [{ id: "charts", n: "Take her charts", d: "See behind every shut door. +5 gold." },
+                   { id: "pack", n: "Search her pack", d: "Take a random item.", need: () => S.items.length < cap() }] },
+  forge:  { name: "The Cold Forge", pack: "flooded", txt: "An old forge. The coals would catch with a little oil.",
+            opts: [{ id: "temper", n: "Temper your blade", d: "3 oil: +1 attack.", need: () => S.oil >= 3 || has("blood") },
+                   { id: "mend", n: "Mend your armour", d: "3 oil: +1 block, and undo any corrosion.", need: () => S.oil >= 3 || has("blood") }] },
+});
 const UNLOCKS = [
   { id: "rogue",    cat: "Heroes", cost: 20, name: "Cutpurse",       txt: "A hero for sneaking and bleeding. Skill: Cheap Shot." },
   { id: "lamp",     cat: "Heroes", cost: 40, name: "Lamplighter",    txt: "Extra oil, and a skill that burns it. Skill: Flare." },
@@ -412,8 +440,10 @@ const UNLOCKS = [
   { id: "wanderer", cat: "Relics", cost: 30, name: "Wanderer's Kit", txt: "Shadow Cloak, Peddler's Ledger, Gambler's Knuckle." },
   { id: "alchemy",  cat: "Relics", cost: 35, name: "Alchemy Kit",    txt: "Bomb Satchel, Tinderbox, Venom Gland, Smelling Salts.", req: "duelist" },
   { id: "rites",    cat: "Relics", cost: 40, name: "Blood Rites",    txt: "Blood Wick, Berserker Torc.", req: "wanderer" },
+  { id: "light",    cat: "Relics", cost: 35, name: "Lightkeeper's Kit", txt: "Mirror Lens, Oil Censer, Smoked Glass, Moth Lure.", req: "duelist" },
   { id: "strange",  cat: "Rooms",  cost: 20, name: "Strange Rooms",  txt: "Bone Dice, Forgotten Armory, Altar of Bones." },
   { id: "secrets",  cat: "Rooms",  cost: 35, name: "Deeper Secrets", txt: "The Sleeping Giant, Mushroom Ring, The Blind Seer.", req: "strange" },
+  { id: "flooded",  cat: "Rooms",  cost: 30, name: "Flooded Halls",  txt: "The Drowned Bell, The Cartographer, The Cold Forge.", req: "strange" },
   { id: "pockets",  cat: "Perks",  cost: 15, name: "Deep Pockets",   txt: "Start every run with 8 gold." },
   { id: "kit",      cat: "Perks",  cost: 25, name: "Field Kit",      txt: "Start every run with knives." },
   { id: "reserve",  cat: "Perks",  cost: 25, name: "Oil Reserve",    txt: "+2 max oil." },
@@ -496,7 +526,7 @@ const has = r => S.relics.includes(r);
 const MB = m => MONSTERS[m.key];
 const cap = () => S.hero === "penitent" ? 0 : (S.hero === "alch" ? 4 : 3) + (has("satchel") ? 2 : 0);
 const pot = x => S.hero === "alch" ? Math.round(x * 1.5) : x;
-const atkVal = () => S.atk + (has("whet") ? 1 : 0) + (has("torc") ? Math.floor((S.maxHp - S.hp) / 5) : 0);
+const atkVal = () => S.atk + (has("whet") ? 1 : 0) + (has("torc") ? Math.floor((S.maxHp - S.hp) / 5) : 0) + (has("lens") && (has("blood") || S.oil * 2 >= S.maxOil) ? 2 : 0);
 const defVal = () => Math.max(0, S.def + (has("buckler") ? 1 : 0) - S.corrode);
 const price = p => Math.round(p * (has("ledger") ? 0.7 : 1) * (S.asc >= 6 ? 1.25 : 1));
 const goldMul = g => has("coin") ? Math.round(g * 1.5) : g;
@@ -611,7 +641,8 @@ function spendOil(n) {
   if (has("blood")) { hurt(n, "the Blood Wick"); return `The wick drinks blood: <span class="dmg">−${n}</span>.`; }
   const short = Math.max(0, n - S.oil);
   S.oil = Math.max(0, S.oil - n);
-  if (short > 0) { hurt(2 * short, "the dark"); return `The dark bites: <span class="dmg">−${2 * short}</span>.`; }
+  const bite = (has("soot") ? 1 : 2) * short;
+  if (short > 0) { hurt(bite, "the dark"); return `The dark bites: <span class="dmg">−${bite}</span>.`; }
   return "";
 }
 function hurt(n, by) { if (n <= 0) return; S.hp -= n; if (by) S.killer = by; fx("hurt"); }
@@ -698,7 +729,7 @@ function monsterDamage(m, it) {
   let d = 0;
   switch (it) {
     case "atk": d = m.atk; break;
-    case "heavy": d = m.atk * 2; break;
+    case "heavy": case "burst": d = m.atk * 2; break;
     case "pierce": d = m.atk + 1; break;
     case "heal": case "hex": case "healall": d = Math.max(1, m.atk - 2); break;
     case "poison": case "drain": case "drain2": case "corrode": case "burn": case "stun": d = Math.max(1, m.atk - 1); break;
@@ -759,7 +790,11 @@ function act(kind, arg) {
     case "smoke": if (room.boss) return; useItem("smoke"); say("Smoke fills the corridor. You slip away."); return leaveRoom();
     case "recover": S.st.stun = 0; parts.push("You shake off the daze."); break;
     case "strike": strike(m, parts); break;
-    case "guard": if (has("glass")) return; guarding = true; parts.push("You raise your guard."); break;
+    case "guard": {
+      if (has("glass")) return; guarding = true; parts.push("You raise your guard.");
+      if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(`The censer smoulders: <span class="gold">+1 oil</span>.`); }
+      break;
+    }
     case "item": if (!useCombatItem(arg, m, parts)) return; break;
     case "skill": {
       const r = useSkill(m, parts); if (r === null) return;
@@ -811,6 +846,7 @@ function reap(parts) {
     room.loot += goldMul(2 + b.tier * 2 + rnd(3 + b.tier * 2)) + m.stolen;
     parts.push(`<b>${b.name} falls.</b>`);
     if (has("fang")) { const h = heal(2); if (h) parts.push(`<span class="heal">+${h}</span>.`); }
+    if (has("lure") && !has("blood") && S.oil < S.maxOil) { S.oil++; parts.push(`<span class="gold">+1 oil</span>.`); }
     if (S.kills % 4 === 0) { S.atk++; parts.push("<b>Battle-hardened: +1 attack.</b>"); }
   }
   room.mons = out;
@@ -856,6 +892,7 @@ function monsterAct(m, guarding, parts) {
   }
   switch (it) {
     case "charge": parts.push(`The ${b.name} winds up.`); break;
+    case "burst": m.hp = 0; parts.push(`The ${b.name} bursts.`); break;
     case "guard": break;
     case "heal": m.hp = Math.min(m.maxHp, m.hp + healAmt(m)); parts.push(`It mends <span class="heal">+${healAmt(m)}</span>.`); break;
     case "healall": S.room.mons.forEach(x => { if (x.hp > 0) x.hp = Math.min(x.maxHp, x.hp + healAmt(m)); }); parts.push(`The ${b.name} rallies its kin.`); break;
@@ -991,6 +1028,14 @@ function eventAction(id) {
     }
     case "shrooms:dry": S.items.push("antidote"); say("You dry the caps into an antidote."); return leaveRoom();
     case "oracle:reveal": S.gold -= 5; Object.values(S.map.nodes).forEach(n => n.hide = false); say("She names every room below. The map is clear."); return leaveRoom();
+    case "bell:ring":
+      startFight([pick(ELITES[biomeOf(S.row) + 1])], "<b>Something rises to the toll.</b>", { elite: true });
+      save(); return render();
+    case "bell:cut": { const m = spendOil(2); const g = addGold(goldMul(12)); say(`The bell drops into the dark. <span class="gold">+${g} gold</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
+    case "chart:charts": Object.values(S.map.nodes).forEach(n => n.hide = false); addGold(5); say(`Her charts name every room below. <span class="gold">+5 gold</span>.`); return leaveRoom();
+    case "chart:pack": { const it = pick(Object.keys(ITEMS)); S.items.push(it); say(`You find a ${ITEMS[it].name.toLowerCase()} in her pack.`); return leaveRoom(); }
+    case "forge:temper": { const m = spendOil(3); S.atk++; say(`The blade comes out keen. <b>+1 attack</b>. ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
+    case "forge:mend": { const m = spendOil(3); S.def++; say(`You hammer out the dents. <b>+1 block</b>. ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
     case "oracle:fore": S.gold -= 12; S.foresight = true; say("Your eyes cloud, then clear. You see two moves ahead."); fx("relic"); return leaveRoom();
   }
 }
@@ -1193,6 +1238,7 @@ function renderOverlay() {
   else if (screen === "heroes") h = heroesHTML();
   else if (screen === "unlocks") h = unlocksHTML();
   else if (screen === "codex") h = codexHTML();
+  else if (screen === "backup") h = backupHTML();
   else if (screen === "relic") h = relicHTML();
   else if (screen === "over") h = overHTML();
   $("panel").innerHTML = h;
@@ -1222,10 +1268,53 @@ function titleHTML() {
       ${ui("t-daily", `Daily descent · ${d}`, done ? `done: ${done.score} pts. Replay for practice` : `${dh.name}, same dungeon for everyone`)}
       ${ui("t-unlocks", "Unlocks", `<span class="gold">${meta.embers} embers</span>`)}
       ${ui("t-codex", "Codex", "bestiary, relics, past runs")}
+      ${ui("t-backup", "Save backup", "export or import progress")}
       ${ui("t-sound", `Sound: ${meta.sound ? "on" : "off"}`, "")}
       ${ui("t-haptics", `Vibration: ${meta.haptics ? "on" : "off"}`, "Android only")}
     </div>
     <p>Deepest floor <b>${meta.bestRow}</b> · best score <b>${meta.bestScore}</b> · ${meta.wins} of ${meta.runs} runs won${meta.ascMax ? ` · ascension ${meta.ascMax} open` : ""}</p>`;
+}
+// ---------- Save backup ----------
+const BK_PREFIX = "lantern-deep.";
+let bkOut = "", bkMsg = "";
+const b64e = t => { const b = new TextEncoder().encode(t); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
+const b64d = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s+/g, "")), c => c.charCodeAt(0)));
+function makeBackup() {
+  if (S && S.phase !== "over") save();
+  const data = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(BK_PREFIX)) data[k] = localStorage.getItem(k); } } catch (e) {}
+  return b64e(JSON.stringify({ game: "lantern-deep", v: 1, at: new Date().toISOString(), data }));
+}
+async function exportSave() {
+  bkOut = makeBackup(); bkMsg = "";
+  try { if (navigator.share) { await navigator.share({ title: "Lantern Deep save", text: bkOut }); bkMsg = "Shared. Keep it somewhere safe."; return renderOverlay(); } } catch (e) {}
+  try { await navigator.clipboard.writeText(bkOut); bkMsg = "Copied. Paste it somewhere safe, like a note or an email to yourself."; } catch (e) { bkMsg = "Select the code below and copy it."; }
+  renderOverlay();
+}
+function importSave() {
+  const raw = ($("bkIn") && $("bkIn").value || "").trim();
+  if (!raw) { bkMsg = "Paste a backup code first."; return renderOverlay(); }
+  let o; try { o = JSON.parse(b64d(raw)); } catch (e) { o = null; }
+  if (!o || o.game !== "lantern-deep" || !o.data || typeof o.data !== "object") { bkMsg = "That isn't a Lantern Deep backup code."; return renderOverlay(); }
+  const m = (() => { try { return JSON.parse(o.data[META] || "null"); } catch (e) { return null; } })();
+  const sum = m ? `${m.embers || 0} embers, ${m.runs || 0} runs, deepest floor ${m.bestRow || 0}` : "no progress";
+  if (!confirm(`Replace your progress here with this backup from ${String(o.at || "").slice(0, 10) || "an unknown date"} (${sum})?`)) return;
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(BK_PREFIX)) localStorage.removeItem(k); }
+    for (const [k, v] of Object.entries(o.data)) if (k.startsWith(BK_PREFIX) && typeof v === "string") localStorage.setItem(k, v);
+  } catch (e) { bkMsg = "Couldn't write the save. Is storage blocked?"; return renderOverlay(); }
+  location.reload();
+}
+function backupHTML() {
+  return `<div class="sec">Save backup <span><button data-go="title">← back</button></span></div>
+    <h2>Keep your progress safe</h2>
+    <p>Your embers, unlocks and current run live only in this browser. Clearing site data loses them, and iPhones clear them after about a week unless the game is on your home screen. Export a code now and then, and import it to restore, or to move to another device.</p>
+    <div class="cmds">${cmd("t-export", "Export save", "share or copy a code")}</div>
+    ${bkMsg ? `<p class="info">${bkMsg}</p>` : ""}
+    ${bkOut ? `<textarea class="bk" readonly onfocus="this.select()" aria-label="Backup code">${bkOut}</textarea>` : ""}
+    <div class="sec">Import</div>
+    <textarea class="bk" id="bkIn" placeholder="Paste a backup code here" aria-label="Paste a backup code"></textarea>
+    <div class="cmds">${cmd("t-import", "Import save", "replaces progress here")}</div>`;
 }
 function heroesHTML() {
   const list = Object.keys(HEROES).map(k => {
@@ -1326,6 +1415,9 @@ function handle(b) {
     if (a === "new") { screen = "heroes"; return renderOverlay(); }
     if (a === "daily") return startDaily();
     if (a === "unlocks" || a === "codex") { screen = a; return renderOverlay(); }
+    if (a === "backup") { screen = "backup"; bkOut = ""; bkMsg = ""; return renderOverlay(); }
+    if (a === "export") return exportSave();
+    if (a === "import") return importSave();
     if (a === "sound") { meta.sound = !meta.sound; saveMeta(); return renderOverlay(); }
     if (a === "haptics") { meta.haptics = !meta.haptics; saveMeta(); return renderOverlay(); }
   }
@@ -1343,6 +1435,7 @@ function handle(b) {
 document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id !== "menuBtn") handle(b); });
 $("menuBtn").addEventListener("click", () => { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); });
 document.addEventListener("keydown", e => {
+  if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
   const scope = $("overlay").hidden ? $("stage") : $("panel");
   if (/^[1-9]$/.test(e.key)) { const b = scope.querySelector(`[data-k="${e.key}"]`); if (b) { e.preventDefault(); handle(b); } }
   else if ((e.key === "t" || e.key === "Tab") && $("overlay").hidden && S && S.room && S.room.type === "fight" && S.room.mons.length > 1) { e.preventDefault(); S.room.target = (S.room.target + 1) % S.room.mons.length; render(); }
