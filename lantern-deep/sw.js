@@ -1,5 +1,5 @@
 // Network-first for pages (so new deploys show up), cache-first for assets; plays offline once installed.
-const CACHE = "lantern-deep-v12";
+const CACHE = "lantern-deep-v13";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

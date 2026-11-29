@@ -219,7 +219,7 @@ pre.art .at { color: var(--flame); font-weight: 800; } pre.art .r { color: #b98b
 .hist small { color: var(--dim); display: block; }
 .summary { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; font-family: var(--f-glyph); font-variant-numeric: tabular-nums; }
 .summary span:nth-child(odd) { color: var(--dim); font-family: var(--f-mono); }
-.share { font-family: var(--f-glyph); font-size: .8rem; background: var(--stone); border: 1px dashed var(--line); padding: 10px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; margin: 0; word-break: break-all; }
+.share { font-family: var(--f-glyph); font-size: .8rem; background: var(--stone); border: 1px dashed var(--line); padding: 10px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; margin: 0; overflow-wrap: anywhere; }
 .big-btn { border: 3px double var(--flame); color: var(--flame); padding: 10px 16px; font-weight: 600; text-align: center; width: 100%; }
 .big-btn:hover { background: var(--stone); }
 .row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -250,6 +250,29 @@ pre.art .at { color: var(--flame); font-weight: 800; } pre.art .r { color: #b98b
 
 <script>
 "use strict";
+// =====================================================================
+// Language. Shared with the Pocket Shelf and Terrarium Cards via localStorage.
+// tr(en, es) keeps both languages side by side wherever text is written.
+// Data entries may carry g: "f" (feminine) and pl: true (plural) for Spanish articles.
+// =====================================================================
+const LANG = (() => {
+  try { const v = localStorage.getItem("pocket-shelf.lang"); if (v === "es" || v === "en") return v; } catch (e) {}
+  const ls = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+  return ls.some(l => /^es\b/i.test(l)) ? "es" : "en";
+})();
+const ES = LANG === "es";
+document.documentElement.lang = LANG;
+const tr = (en, es) => ES ? es : en;
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+const fem = d => d.gen === "f";                                                      // .g is the map glyph, so gender lives in .gen
+const artDef = d => d.pl ? (fem(d) ? "las" : "los") : (fem(d) ? "la" : "el");
+// Entries whose name already carries an article (bosses like "El Devorador de Faroles") set art: false.
+const the_ = d => ES ? (d.art === false ? d.name : `${artDef(d)} ${d.name}`) : (/^the /i.test(d.name) ? d.name : `the ${d.name}`);   // "the Cave Rat" / "la Rata de cueva"
+const The_ = d => cap1(the_(d));
+const al_ = d => ES ? (d.art === false ? (/^El /.test(d.name) ? `al ${d.name.slice(3)}` : `a ${d.name.replace(/^La /, "la ")}`) : artDef(d) === "el" ? `al ${d.name}` : `a ${artDef(d)} ${d.name}`) : the_(d);   // "golpeas al X"
+const del_ = d => ES ? (d.art === false ? (/^El /.test(d.name) ? `del ${d.name.slice(3)}` : `de ${d.name.replace(/^La /, "la ")}`) : artDef(d) === "el" ? `del ${d.name}` : `de ${artDef(d)} ${d.name}`) : the_(d);
+const a_ = d => ES ? `${d.pl ? (fem(d) ? "unas" : "unos") : (fem(d) ? "una" : "un")} ${d.name.toLowerCase()}` : `${d.pl ? "some" : /^[aeiou]/i.test(d.name) ? "an" : "a"} ${d.name.toLowerCase()}`;
+function setLang(l) { try { localStorage.setItem("pocket-shelf.lang", l); } catch (e) {} location.reload(); }
 // =====================================================================
 // Data
 // =====================================================================
@@ -355,7 +378,7 @@ const ITEMS = {
   bomb:     { name: "Bomb",     g: "*", col: "#ffad42", txt: "8 damage to every enemy. Ignores block and armour." },
   smoke:    { name: "Smoke",    g: "~", col: "#8cc6dc", txt: "Escape any fight but the last one." },
   firepot:  { name: "Firepot",  g: "§", col: "#ef6b3a", txt: "Burn 4 on your target." },
-  knives:   { name: "Knives",   g: "/", col: "#e2d3b8", txt: "4 damage and bleed 2 on your target." },
+  knives:   { name: "Knives",   pl: true,   g: "/", col: "#e2d3b8", txt: "4 damage and bleed 2 on your target." },
   antidote: { name: "Antidote", g: "¡", col: "#86b86b", txt: "Cure poison and burn. Heal 3." },
 };
 const RELICS = {
@@ -538,6 +561,283 @@ const ASC = ["", "Monsters have 10% more health.", "Elites hit 1 harder.", "Star
   "Monsters in the Fungal Deep have 10% more health.", "Peddlers charge 25% more.", "Start with 3 less health.", "Bosses have 25% more health.",
   "Poison you suffer lasts 1 turn longer.", "Every fifth floor costs 1 extra oil."];
 
+// Spanish data. Mutates the tables above in place. Grammatical gender lives in `gen` ("m"/"f")
+// because MONSTERS and ITEMS already use `g` for their map glyph (and the Sporeling's glyph is "f").
+const NAME_A_ES = [["Llorosa", "Lloroso"], ["Hueca", "Hueco"], ["Sombría", "Sombrío"], ["Torcida", "Torcido"], ["Silenciosa", "Silencioso"],
+  ["de Ceniza", "de Ceniza"], ["Podrida", "Podrido"], ["Olvidada", "Olvidado"], ["Sangrante", "Sangrante"], ["Hambrienta", "Hambriento"],
+  ["Profunda", "Profundo"], ["Negra", "Negro"], ["Fría", "Frío"], ["Quebrada", "Quebrado"], ["Dorada", "Dorado"],
+  ["Susurrante", "Susurrante"], ["Ahogada", "Ahogado"], ["sin Nombre", "sin Nombre"]];
+const NAME_B_ES = [["Escalera", "f"], ["Pozo", "m"], ["Bóveda", "f"], ["Garganta", "f"], ["Sótano", "m"], ["Madriguera", "f"],
+  ["Descenso", "m"], ["Foso", "m"], ["Sima", "f"], ["Galería", "f"], ["Catacumba", "f"], ["Abismo", "m"], ["Fauce", "f"],
+  ["Cisterna", "f"], ["Mina", "f"], ["Capilla", "f"]];
+// Exactly two g() calls, adjective first then noun, in both languages (keeps seeds identical).
+function dungeonName(g) {
+  const a = g(), b = g();
+  if (!ES) return `The ${NAME_A[Math.floor(a * NAME_A.length)]} ${NAME_B[Math.floor(b * NAME_B.length)]}`;
+  const [noun, gen] = NAME_B_ES[Math.floor(b * NAME_B_ES.length)], adj = NAME_A_ES[Math.floor(a * NAME_A_ES.length)];
+  return `${gen === "f" ? "La" : "El"} ${noun} ${adj[gen === "f" ? 0 : 1]}`;
+}
+if (ES) {
+  const set = (tbl, vals) => { for (const k in vals) Object.assign(tbl[k], vals[k]); };
+  const byId = (arr, vals) => { for (const e of arr) if (vals[e.id]) Object.assign(e, vals[e.id]); };
+
+  [["La Cripta", "Sin reglas especiales. Aprende los patrones."],
+   ["Cuevas Anegadas", "Humedad: los pisos pares cuestan 1 de aceite extra."],
+   ["Hondura Fúngica", "Esporas: 1 de cada 4 salas te envenena al entrar."],
+   ["El Osario", "Inquietud: los monstruos que mueren aquí pueden alzarse una vez más con media vida."],
+  ].forEach(([name, rule], i) => Object.assign(BIOMES[i], { name, rule }));
+
+  set(HEROES, {
+    warden:   { name: "Guardián",    txt: "Firme y acorazado. Empieza con un brebaje." },
+    rogue:    { name: "Ratero",      txt: "El primer golpe de cada pelea hace el doble. Escabullirse cuesta 1 de aceite menos." },
+    lamp:     { name: "Farolero",    txt: "Aceite extra, y lo quema como arma." },
+    alch:     { name: "Alquimista",  txt: "Lleva 4 objetos. Sus objetos son 50% más fuertes." },
+    ringer:   { name: "Campanero",   txt: "Oye lo que viene: siempre ve dos movimientos por delante de cada monstruo." },
+    penitent: { name: "Penitente",   txt: "No lleva objetos. Empieza con dos reliquias." },
+  });
+  set(SKILLS, {
+    bash:    { name: "Golpe de escudo", d: () => `inflige ${2 + defVal() * 2}, aturde al objetivo` },
+    cheap:   { name: "Golpe bajo",      d: () => `inflige ${atkVal()}, sangrado 2 · gratis` },
+    flare:   { name: "Bengala",         d: () => `${has("blood") ? "2 de vida" : "2 de aceite"}: quemadura 4 a cada enemigo · gratis` },
+    brew:    { name: "Destilar",        d: () => "crea un objeto al azar · gratis" },
+    toll:    { name: "Tañido",          d: () => "aturde a cada enemigo" },
+    mortify: { name: "Mortificar",      d: () => "pierdes 3 de vida: el próximo golpe hace el triple · gratis" },
+  });
+
+  set(MONSTERS, {
+    rat:     { name: "Rata de cueva",        gen: "f", txt: "Su mordida trae podredumbre." },
+    bats:    { name: "Nube de murciélagos",  gen: "f", txt: "Sus alas apagan la mecha." },
+    skel:    { name: "Esqueleto crujiente",  gen: "m", txt: "Se esconde tras un escudo oxidado." },
+    slime:   { name: "Limo de farol",        gen: "m", txt: "Se rehace si le das tiempo." },
+    imp:     { name: "Diablillo ladrón",     gen: "m", txt: "Te quita el oro. Mátalo para recuperarlo." },
+    jelly:   { name: "Jalea gemela",         gen: "f", txt: "Córtala y habrá dos." },
+    moth:    { name: "Polilla de tumba",     gen: "f", txt: "Difícil de acertar mientras revolotea." },
+    bloat:   { name: "Cadáver hinchado",     gen: "m", txt: "Mátalo antes de que reviente, o cúbrete." },
+    wisp:    { name: "Fuego fatuo",          gen: "m", txt: "Una llama robada. Quiere la tuya." },
+    ghoul:   { name: "Ghoul",                gen: "m", txt: "Prepara un golpe terrible." },
+    spider:  { name: "Araña de pozo",        gen: "f", txt: "Su veneno dura de una sala a otra." },
+    cultist: { name: "Cultista de ceniza",   gen: "m", txt: "Se alimenta de la luz del farol." },
+    mimic:   { name: "Mímico",               gen: "m", txt: "Nunca fue un cofre." },
+    hound:   { name: "Sabueso sombrío",      gen: "m", txt: "Muerde más fuerte cuanto más oscuro está." },
+    mite:    { name: "Ácaro de óxido",       gen: "m", txt: "Carcome la armadura." },
+    bandit:  { name: "Bandido del túnel",    gen: "m", txt: "Quiere tu bolsa más que tu vida." },
+    eel:     { name: "Anguila de cueva",     gen: "f", txt: "Ataca desde debajo del agua." },
+    lamprey: { name: "Lamprea",              gen: "f", txt: "Se aferra y se bebe la luz." },
+    crab:    { name: "Cangrejo de marea",    gen: "m", txt: "Su caparazón desvía las hojas. Las bombas y el fuego lo rompen." },
+    ghast:   { name: "Espanto",              gen: "m", txt: "Su roce te quita la fuerza del brazo." },
+    archer:  { name: "Arquero de hueso",     gen: "m", txt: "Sus flechas esquivan tu guardia." },
+    priest:  { name: "Sacerdote del cirio",  gen: "m", txt: "Mantiene a los muertos en pie." },
+    charnel: { name: "Sabueso del osario",   gen: "m", txt: "Caza por el olor de un farol que se apaga." },
+    robber:  { name: "Saqueatumbas",         gen: "m", txt: "Los muertos no lo necesitan. Tú tampoco." },
+    wraith:  { name: "Espectro",             gen: "m", txt: "Unas manos frías buscan la llama." },
+    ogre:    { name: "Ogro del túnel",       gen: "m", txt: "Lento, y muy fuerte." },
+    serpent: { name: "Serpiente ciega",      gen: "f", txt: "Ataca guiada por el olfato." },
+    golem:   { name: "Gólem de piedra",      gen: "m", txt: "Las hojas le resbalan. Las bombas y el fuego no." },
+    drake:   { name: "Draco de cueva",       gen: "m", txt: "Su fuego rodea cualquier escudo." },
+    lich:    { name: "Liche de hueso",       gen: "m", txt: "Su maldición debilita tu próximo golpe." },
+    myconid: { name: "Micónido",             gen: "m", txt: "Cuida de las esporas que lo rodean." },
+    sporeling: { name: "Esporín",            gen: "m", txt: "Revienta en más de sí mismo." },
+    puff:    { name: "Bejín",                gen: "m", txt: "Se hincha con cada aliento." },
+    root:    { name: "Horror de raíces",     gen: "m", txt: "La hondura echó un puño." },
+    knight:  { name: "Caballero de hueso",   gen: "m", txt: "Un caballero que olvidó cómo morir." },
+    ratking: { name: "Rey rata",             gen: "m", txt: "Nunca está solo mucho tiempo." },
+    queen:   { name: "Reina hueca",          gen: "f", txt: "Ella mantiene oscuras las cuevas." },
+    captain: { name: "Capitán ahogado",      gen: "m", txt: "Todavía cobra sus peajes." },
+    hulk:    { name: "Mole de esporas",      gen: "f", txt: "Más hongo que carne." },
+    keeper:  { name: "Sepulturero",          gen: "m", txt: "Levanta a los muertos hinchados." },
+    witch:   { name: "Bruja de marea",       gen: "f", txt: "Ahoga faroles por diversión." },
+    bloom:   { name: "Flor pálida",          gen: "f", txt: "Sus semillas ya se están hinchando." },
+    ossuarist: { name: "El Osarista",        gen: "m", art: false, txt: "Ordena los huesos. A veces se levantan." },
+    colossus:{ name: "Coloso de hueso",      gen: "m", txt: "Mil muertos apilados en uno solo." },
+    seer:    { name: "Vidente de ceniza",    gen: "m", txt: "Ve tu próximo movimiento y lo odia." },
+    warden:  { name: "Guardián del Pozo",    gen: "m", txt: "Lo que aguarda al pie de la escalera." },
+    eater:   { name: "El Devorador de Faroles", gen: "m", art: false, txt: "Vino por tu luz, no por ti." },
+    bell:    { name: "La Campana Hueca",     gen: "f", art: false, txt: "Cada tañido ahoga un poco más de luz." },
+    mother:  { name: "Madre de las Esporas", gen: "f", txt: "Toda la hondura es su cuerpo." },
+  });
+
+  set(ITEMS, {
+    potion:   { name: "Brebaje",       gen: "m", txt: "Cura 8." },
+    bomb:     { name: "Bomba",         gen: "f", txt: "8 de daño a cada enemigo. Ignora bloqueo y armadura." },
+    smoke:    { name: "Humo",          gen: "m", txt: "Escapa de cualquier pelea salvo la última." },
+    firepot:  { name: "Olla de fuego", gen: "f", txt: "Quemadura 4 a tu objetivo." },
+    knives:   { name: "Cuchillos",     gen: "m", pl: true, txt: "4 de daño y sangrado 2 a tu objetivo." },
+    antidote: { name: "Antídoto",      gen: "m", txt: "Cura veneno y quemadura. Cura 3." },
+  });
+  set(RELICS, {
+    whet:     { name: "Piedra de afilar",       gen: "f", txt: "+1 de ataque." },
+    buckler:  { name: "Rodela de hierro",       gen: "f", txt: "+1 de bloqueo contra cada golpe." },
+    fang:     { name: "Colmillo de sanguijuela", gen: "m", txt: "Te curas 2 al matar a un monstruo." },
+    flask:    { name: "Frasco de repuesto",     gen: "m", txt: "+4 de aceite máximo, rellenado ahora." },
+    coin:     { name: "Moneda de la suerte",    gen: "f", txt: "+50% de oro de monstruos, trampas y cofres." },
+    briar:    { name: "Capa de zarzas",         gen: "f", txt: "Cubrirte devuelve 2 de daño a cada atacante." },
+    eye:      { name: "Ojo de gato",            gen: "m", txt: "Ves tras las puertas cerradas en el mapa." },
+    feather:  { name: "Pluma de brasa",         gen: "f", txt: "Una vez, te alzas de nuevo con 8 de vida." },
+    heart:    { name: "Corazón de brasa",       gen: "m", txt: "+6 de vida máxima, curada ahora." },
+    boots:    { name: "Botas blandas",          gen: "f", pl: true, txt: "Escabullirte de una pelea cuesta 1 de aceite menos." },
+    wick:     { name: "Mecha lenta",            gen: "f", txt: "Cada tercer piso no cuesta aceite." },
+    glass:    { name: "Espada de cristal",      gen: "f", txt: "Tus golpes hacen el doble de daño. Ya no puedes cubrirte." },
+    riposte:  { name: "Guantelete de réplica",  gen: "m", txt: "El daño que bloqueas al cubrirte se suma a tu próximo golpe." },
+    serrated: { name: "Filo dentado",           gen: "m", txt: "Cada golpe suma 1 de sangrado." },
+    pommel:   { name: "Pomo pesado",            gen: "m", txt: "Cada tercer golpe aturde." },
+    cloak:    { name: "Capa de sombra",         gen: "f", txt: "Escabullirte cuesta 1 de aceite y te llevas 3 de oro." },
+    ledger:   { name: "Libro del buhonero",     gen: "m", txt: "Los buhoneros cobran 30% menos. +1 de oro por piso." },
+    dice:     { name: "Nudillo del tahúr",      gen: "m", txt: "Cada golpe tira un dado: con 1 fallas, con 6 haces el triple." },
+    satchel:  { name: "Bolsa de bombas",        gen: "f", txt: "Llevas 2 objetos más. Las bombas hacen 12." },
+    tinder:   { name: "Yesquero",               gen: "m", txt: "Las bombas también dan quemadura 3 a cada enemigo." },
+    venom:    { name: "Glándula de veneno",     gen: "f", txt: "Cada golpe suma 1 de veneno." },
+    salts:    { name: "Sales aromáticas",       gen: "f", pl: true, txt: "No pueden aturdirte." },
+    blood:    { name: "Mecha de sangre",        gen: "f", txt: "Nunca gastas aceite. Pagas con vida: 1 por cada aceite." },
+    torc:     { name: "Torque del berserker",   gen: "m", txt: "+1 de ataque por cada 5 de vida que te falten." },
+    lens:     { name: "Lente de espejo",        gen: "f", txt: "+2 de ataque mientras tu farol esté al menos a la mitad." },
+    censer:   { name: "Incensario de aceite",   gen: "m", txt: "Cubrirte rellena 1 de aceite, hasta 3 veces por pelea." },
+    soot:     { name: "Vidrio ahumado",         gen: "m", txt: "La oscuridad muerde con la mitad de fuerza cuando se te acaba el aceite." },
+    lure:     { name: "Señuelo de polillas",    gen: "m", txt: "Cada enemigo que matas rellena 1 de aceite." },
+  });
+  [["Foso de púas", "Un suelo falso sobre púas de hierro."],
+   ["Muro de dardos", "Diminutos agujeros recorren ambas paredes."],
+   ["Respiradero de gas", "Una niebla verde se filtra por las grietas."],
+  ].forEach(([name, txt], i) => Object.assign(TRAPS[i], { name, txt, gen: "m" }));
+
+  Object.assign(INTENTS, {
+    atk:     ["Ataque",       d => `inflige <b>${d}</b>`],
+    charge:  ["Cargando",     (d, m) => `el próximo turno inflige <b>${m.atk * 2}</b>`],
+    heavy:   ["Golpe pesado", d => `machaca con <b>${d}</b>. ¡Cúbrete!`],
+    guard:   ["Guardia",      (d, m) => `bloquea <b>${m.atk + 2}</b> de tu golpe`],
+    heal:    ["Sanar",        (d, m) => `se cura <b>${healAmt(m)}</b>, inflige <b>${d}</b>`],
+    healall: ["Arenga",       (d, m) => `cura <b>${healAmt(m)}</b> a cada enemigo, inflige <b>${d}</b>`],
+    poison:  ["Veneno",       d => `inflige <b>${d}</b>, veneno 2`],
+    drain:   ["Apagar",       d => `inflige <b>${d}</b>, drena 1 de aceite`],
+    drain2:  ["Devorar luz",  d => `inflige <b>${d}</b>, drena 2 de aceite`],
+    steal:   ["Hurto",        (d, m) => `inflige <b>${d}</b>, roba <b>${stealAmt(m)}</b> de oro`],
+    evade:   ["Aleteo",       () => "tus golpes lo fallan este turno"],
+    corrode: ["Corroer",      d => `inflige <b>${d}</b>, tu bloqueo −1 en esta pelea`],
+    pierce:  ["Perforar",     d => `inflige <b>${d}</b>. Cubrirte no sirve`],
+    hex:     ["Maleficio",    d => `inflige <b>${d}</b>, debilita tu próximo golpe`],
+    burn:    ["Fuego",        d => `inflige <b>${d}</b>, quemadura 2`],
+    stun:    ["Porrazo",      d => `inflige <b>${d}</b>, te aturde`],
+    burst:   ["Estallido",    d => `estalla con <b>${d}</b> y desaparece`],
+    summon:  ["Llamada",      (d, m) => `llama a ${a_(MONSTERS[MB(m).summon])}`],
+  });
+
+  const ev = (k, name, txt, ...opts) => { Object.assign(EVENTS[k], { name, txt }); opts.forEach(([n, d], i) => Object.assign(EVENTS[k].opts[i], { n, d })); };
+  ev("cell", "La celda cerrada", "Alguien sacude los barrotes y te ruega que fuerces la cerradura.",
+     ["Forzar la cerradura", "2 de aceite. Quién sabe quién está dentro."]);
+  ev("well", "El pozo negro", "Agua negra y quieta, fría como el hierro. Brillan monedas en el fondo.",
+     ["Beber", "La mitad de las veces: vida completa. Si no: veneno 4."],
+     ["Echar 5 de oro", "+2 de aceite máximo, +2 de aceite."]);
+  ev("stair", "La escalera rota", "La escalera se ha derrumbado. Hay una larga caída hasta el piso de abajo.",
+     ["Saltar", "Te saltas un piso. Recibes 6 de daño al caer."],
+     ["Bajar trepando", "Lento y seguro. 2 de aceite."]);
+  ev("ghost", "El viejo farolero", "Un fantasma te ofrece un farol. Quiere hacer un trueque.",
+     ["Dar 5 de vida", "Tu farol se rellena."],
+     ["Dar 4 de aceite", "Cura 10."]);
+  ev("dice", "Dados de hueso", "Un esqueleto con un cubilete de tabas señala el taburete vacío.",
+     ["Apostar 10 de oro", "Doble o nada."],
+     ["Apostar 3 de vida", "Si ganas: +1 de ataque. Si pierdes: nada a cambio."]);
+  ev("armory", "Armería olvidada", "Quedan dos armas en el estante. Puedes llevarte una.",
+     ["Hoja pesada", "+2 de ataque, −1 de bloqueo."],
+     ["Escudo de torre", "+2 de bloqueo, −1 de ataque."]);
+  ev("altar", "Altar de huesos", "Un altar de calaveras apiladas. Tiene hambre.",
+     ["Ofrecer tu última reliquia", "Elige una de tres reliquias nuevas."],
+     ["Ofrecer 10 de oro", "Cura el veneno, +3 de vida máxima."]);
+  ev("giant", "El gigante dormido", "Algo enorme ronca sobre un montón de monedas.",
+     ["Llenarte los bolsillos", "60%: una fortuna. 40%: se despierta."]);
+  ev("shrooms", "Corro de hongos", "Sombreros pálidos crecen en un círculo perfecto. Huelen a pan.",
+     ["Comer uno", "Algo pasa. Probablemente bueno."],
+     ["Recogerlos y secarlos", "Haces un antídoto."]);
+  ev("oracle", "La vidente ciega", "Una anciana de ojos nublados te tiende la palma.",
+     ["Pagar 5 de oro", "Nombra lo que espera tras cada puerta cerrada."],
+     ["Pagar 12 de oro", "Ves dos movimientos por delante de cada monstruo, el resto de la partida."]);
+  ev("bell", "La campana ahogada", "Una campana de bronce cuelga sobre agua negra. Algo abajo espera a que suene.",
+     ["Tocarla", "Algo responde. Véncelo y gana una reliquia."],
+     ["Descolgarla", "Vende el bronce: +12 de oro. Cuesta 2 de aceite."]);
+  ev("chart", "La cartógrafa", "Una cartógrafa muerta, todavía aferrada a sus mapas.",
+     ["Tomar sus mapas", "Ves tras cada puerta cerrada. +5 de oro."],
+     ["Registrar su morral", "Toma un objeto al azar."]);
+  ev("forge", "La forja fría", "Una vieja forja. Los carbones prenderían con un poco de aceite.",
+     ["Templar tu hoja", "3 de aceite: +1 de ataque."],
+     ["Reparar tu armadura", "3 de aceite: +1 de bloqueo, y deshace la corrosión."]);
+
+  // name: chip/notes form (masculine; the chip lowercases it). m/f: agreeing form placed after the monster's name.
+  set(TRAITS, {
+    swift:     { name: "Veloz",       m: "Veloz",       f: "Veloz",       txt: "ataca primero al empezar la pelea" },
+    armoured:  { name: "Acorazado",   m: "Acorazado",   f: "Acorazada",   txt: "+2 de armadura" },
+    vampiric:  { name: "Vampírico",   m: "Vampírico",   f: "Vampírica",   txt: "se cura lo que te inflige" },
+    venomous:  { name: "Venenoso",    m: "Venenoso",    f: "Venenosa",    txt: "cada golpe que te acierta te envenena 1" },
+    hulking:   { name: "Descomunal",  m: "Descomunal",  f: "Descomunal",  txt: "+40% de vida" },
+    enraged:   { name: "Furioso",     m: "Furioso",     f: "Furiosa",     txt: "+1 de ataque cada vez que recibe daño, hasta +3" },
+    lightless: { name: "Lóbrego",     m: "Lóbrego",     f: "Lóbrega",     txt: "bebe 1 de aceite cada turno" },
+    thorned:   { name: "Espinoso",    m: "Espinoso",    f: "Espinosa",    txt: "recibes 1 de daño por cada golpe que le das" },
+    regen:     { name: "Regenerante", m: "Regenerante", f: "Regenerante", txt: "se cura 2 al final de cada turno" },
+  });
+  set(OMENS, {
+    bloodmoon: { name: "Luna de sangre",      txt: "Tú y cada monstruo golpean 1 más fuerte." },
+    gilded:    { name: "Abismo dorado",       txt: "50% más de oro. Los buhoneros cobran 50% más." },
+    plague:    { name: "Año de peste",        txt: "El veneno te pone 1 más, pero cada monstruo empieza la pelea con veneno 3." },
+    market:    { name: "Mercado negro",       txt: "Los buhoneros abundan y cobran 20% menos. Las fogatas escasean." },
+    dark:      { name: "Oscuridad profunda",  txt: "El doble de puertas cerradas, y 4 de oro tras cada una." },
+    alchemy:   { name: "Año del alquimista",  txt: "Los objetos son 50% más fuertes, pero llevas uno menos." },
+    tide:      { name: "Marea de brasas",     txt: "Ganas 30% más brasas. Los élites golpean 1 más fuerte." },
+    shortwick: { name: "Mecha corta",         txt: "Empiezas con 3 de aceite máximo menos. Cada fogata suma 2 de aceite máximo." },
+  });
+  set(BOUNTIES, {
+    kills:  { txt: "Mata 14 monstruos" },
+    elites: { txt: "Derrota 2 élites" },
+    hoard:  { txt: "Junta 60 de oro a la vez" },
+    bright: { txt: "Llega al piso 10 con 6+ de aceite" },
+    relics: { txt: "Lleva 4 reliquias" },
+    steady: { txt: "Llega al piso 8 sin huir ni escabullirte" },
+    spend:  { txt: "Gasta 40 de oro con buhoneros" },
+  });
+  byId(FEATS, {
+    unbowed:     { name: "Inquebrantable",    txt: "Gana como el Guardián sin cubrirte nunca." },
+    ghost:       { name: "Fantasma",          txt: "Gana como el Ratero tras escabullirte de 4 peleas." },
+    neverdark:   { name: "Nunca a oscuras",   txt: "Gana como el Farolero sin que la oscuridad te muerda nunca." },
+    apoth:       { name: "Boticario",         txt: "Gana como el Alquimista tras usar 12 objetos." },
+    reliq:       { name: "Coleccionista",     txt: "Gana como el Penitente llevando 6 reliquias." },
+    carillon:    { name: "Carillón",          txt: "Gana como el Campanero tras aturdir 15 veces." },
+    bloodprice:  { name: "Precio de sangre",  txt: "Gana llevando la Mecha de sangre." },
+    glasscannon: { name: "Cañón de cristal",  txt: "Gana llevando la Espada de cristal." },
+    thread:      { name: "Por un pelo",       txt: "Gana con 3 de vida o menos." },
+    bonepick:    { name: "Recogehuesos",      txt: "Gana una partida que pasó por el Osario." },
+    allbosses:   { name: "Campana, libro y espora", txt: "Derrota a los cuatro jefes." },
+    wildwin:     { name: "Hacia lo salvaje",  txt: "Gana una partida del Abismo Salvaje." },
+    asc5:        { name: "Ascendido",         txt: "Gana en Ascensión 5 o superior." },
+    hunter:      { name: "Cazarrecompensas",  txt: "Completa 10 encargos." },
+  });
+  byId(OFFERINGS, {
+    oil:   { name: "Yesca",              txt: "+1 de aceite máximo inicial." },
+    hp:    { name: "Caldo de huesos",    txt: "+2 de vida máxima inicial." },
+    gold:  { name: "Cepillo de limosnas", txt: "+4 de oro inicial." },
+    ember: { name: "Santuario de brasas", txt: "+5% de brasas en cada partida." },
+  });
+  byId(UNLOCKS, {
+    rogue:     { name: "Ratero",             txt: "Un héroe para escabullirse y desangrar. Habilidad: Golpe bajo." },
+    lamp:      { name: "Farolero",           txt: "Aceite extra, y una habilidad que lo quema. Habilidad: Bengala." },
+    alch:      { name: "Alquimista",         txt: "Cuatro espacios de objeto y objetos más fuertes. Habilidad: Destilar." },
+    ringer:    { name: "Campanero",          txt: "Siempre ve dos movimientos por delante. Habilidad: Tañido, aturde a cada enemigo." },
+    penitent:  { name: "Penitente",          txt: "Sin objetos, dos reliquias iniciales. Habilidad: Mortificar." },
+    duelist:   { name: "Kit del duelista",   txt: "Espada de cristal, Guantelete de réplica, Filo dentado, Pomo pesado." },
+    wanderer:  { name: "Kit del vagabundo",  txt: "Capa de sombra, Libro del buhonero, Nudillo del tahúr." },
+    alchemy:   { name: "Kit de alquimia",    txt: "Bolsa de bombas, Yesquero, Glándula de veneno, Sales aromáticas." },
+    rites:     { name: "Ritos de sangre",    txt: "Mecha de sangre, Torque del berserker." },
+    light:     { name: "Kit del farero",     txt: "Lente de espejo, Incensario de aceite, Vidrio ahumado, Señuelo de polillas." },
+    strange:   { name: "Salas extrañas",     txt: "Dados de hueso, Armería olvidada, Altar de huesos." },
+    secrets:   { name: "Secretos profundos", txt: "El gigante dormido, Corro de hongos, La vidente ciega." },
+    flooded:   { name: "Salones anegados",   txt: "La campana ahogada, La cartógrafa, La forja fría." },
+    pockets:   { name: "Bolsillos hondos",   txt: "Empieza cada partida con 8 de oro." },
+    kit:       { name: "Equipo de campo",    txt: "Empieza cada partida con cuchillos." },
+    reserve:   { name: "Reserva de aceite",  txt: "+2 de aceite máximo." },
+    skin:      { name: "Piel gruesa",        txt: "+3 de vida máxima." },
+    foresight: { name: "Previsión",          txt: "Ves dos movimientos por delante de cada monstruo." },
+  });
+  ASC.splice(0, ASC.length, "", "Los monstruos tienen 10% más de vida.", "Los élites golpean 1 más fuerte.", "Empiezas con 2 de aceite menos.",
+    "Las fogatas curan 7, no 10.", "Los monstruos de la Hondura Fúngica tienen 10% más de vida.", "Los buhoneros cobran 25% más.",
+    "Empiezas con 3 de vida menos.", "Los jefes tienen 25% más de vida.", "El veneno que sufres dura 1 turno más.",
+    "Cada quinto piso cuesta 1 de aceite extra.");
+}
+
 // =====================================================================
 // Storage, RNG, sound
 // =====================================================================
@@ -609,7 +909,7 @@ function flushFx() {
 const has = r => S.relics.includes(r);
 const stat = () => S.stat || (S.stat = { guards: 0, sneaks: 0, darkBites: 0, items: 0, stuns: 0, elites: 0, maxGold: 0, spent: 0, bright: false, steady: false, fled: false });
 const om = k => !!(S && S.omens && S.omens.includes(k));
-const monName = m => (m.trait ? TRAITS[m.trait].name + " " : "") + MB(m).name;
+const monName = m => ES ? (m.trait ? `${MB(m).name} ${TRAITS[m.trait][fem(MB(m)) ? "f" : "m"].toLowerCase()}` : MB(m).name) : (m.trait ? TRAITS[m.trait].name + " " : "") + MB(m).name;
 const MB = m => MONSTERS[m.key];
 const cap = () => { const c = S.hero === "penitent" ? 0 : (S.hero === "alch" ? 4 : 3) + (has("satchel") ? 2 : 0); return c && om("alchemy") ? Math.max(1, c - 1) : c; };
 const pot = x => Math.round(x * (S.hero === "alch" ? 1.5 : 1) * (om("alchemy") ? 1.5 : 1));
@@ -729,7 +1029,7 @@ function newRun(heroKey, opts = {}) {
   S.areas = [0, g() < 0.4 ? 3 : 1, 2];
   const omKeys = Object.keys(OMENS); S.omens = [];
   while (S.omens.length < (S.wild ? 2 : 1)) { const k = omKeys[Math.floor(g() * omKeys.length)]; if (!S.omens.includes(k)) S.omens.push(k); }
-  S.dname = `The ${NAME_A[Math.floor(g() * NAME_A.length)]} ${NAME_B[Math.floor(g() * NAME_B.length)]}`;
+  S.dname = dungeonName(g);
   const bKeys = Object.keys(BOUNTIES); S.bounty = { id: bKeys[Math.floor(g() * bKeys.length)], done: false };
   stat();
   if (heroKey === "ringer") S.foresight = true;
@@ -749,8 +1049,8 @@ function newRun(heroKey, opts = {}) {
   const evPool = Object.keys(EVENTS).filter(k => packOpen(EVENTS[k].pack));
   S.map = genMap(seed, S.boss, evPool, S.areas, S.omens, S.wild);
   if (heroKey === "penitent") { for (let i = 0; i < 2; i++) { const p = relicPool(); if (p.length) gainRelic(pick(p), true); } }
-  say(`<b>${S.dname}</b>. ${daily ? `Daily descent for ${daily}. Everyone gets this same dungeon today.` : "The stairs go down into the dark. Choose your first room."}`);
-  say(`Omen${S.omens.length > 1 ? "s" : ""}: ${S.omens.map(k => `<b>${OMENS[k].name}</b>. ${OMENS[k].txt}`).join(" ")}`);
+  say(`<b>${S.dname}</b>. ${daily ? tr(`Daily descent for ${daily}. Everyone gets this same dungeon today.`, `Descenso diario del ${daily}. Hoy todos reciben esta misma mazmorra.`) : tr("The stairs go down into the dark. Choose your first room.", "La escalera baja hacia la oscuridad. Elige tu primera sala.")}`);
+  say(`${tr("Omen", "Presagio")}${S.omens.length > 1 ? "s" : ""}: ${S.omens.map(k => `<b>${OMENS[k].name}</b>. ${OMENS[k].txt}`).join(" ")}`);
   meta.runs++; saveMeta(); save();
 }
 const seedCode = (n, wild) => (wild ? "W" : "") + (n >>> 0).toString(36).toUpperCase().padStart(7, "0");
@@ -767,7 +1067,7 @@ function checkBounty() {
   if (S.row >= 10 && S.oil >= 6 && !has("blood")) st.bright = true;
   if (S.row >= 8 && !st.fled) st.steady = true;
   const [have, need] = BOUNTIES[S.bounty.id].prog();
-  if (have >= need) { S.bounty.done = true; say(`<b>Bounty complete:</b> ${BOUNTIES[S.bounty.id].txt.toLowerCase()}. <span class="gold">+${BOUNTIES[S.bounty.id].r} embers</span> at the end of the run.`); fx("relic"); }
+  if (have >= need) { S.bounty.done = true; say(tr(`<b>Bounty complete:</b> ${BOUNTIES[S.bounty.id].txt.toLowerCase()}. <span class="gold">+${BOUNTIES[S.bounty.id].r} embers</span> at the end of the run.`, `<b>Encargo cumplido:</b> ${BOUNTIES[S.bounty.id].txt.toLowerCase()}. <span class="gold">+${BOUNTIES[S.bounty.id].r} brasas</span> al final de la partida.`)); fx("relic"); }
 }
 function save() { if (S && S.phase !== "over") { checkBounty(); store.set(RUN, S); } }
 const say = h => { S.msgs.push(h); if (S.msgs.length > 4) S.msgs.shift(); };
@@ -790,11 +1090,11 @@ const sneakCost = () => has("cloak") ? 1 : Math.max(1, 3 - (S.hero === "rogue" ?
 
 function spendOil(n) {
   if (n <= 0) return "";
-  if (has("blood")) { hurt(n, "the Blood Wick"); return `The wick drinks blood: <span class="dmg">−${n}</span>.`; }
+  if (has("blood")) { hurt(n, tr("the Blood Wick", the_(RELICS.blood))); return tr(`The wick drinks blood: <span class="dmg">−${n}</span>.`, `La mecha bebe sangre: <span class="dmg">−${n}</span>.`); }
   const short = Math.max(0, n - S.oil);
   S.oil = Math.max(0, S.oil - n);
   const bite = (has("soot") ? 1 : 2) * short;
-  if (short > 0) { stat().darkBites++; hurt(bite, "the dark"); return `The dark bites: <span class="dmg">−${bite}</span>.`; }
+  if (short > 0) { stat().darkBites++; hurt(bite, tr("the dark", "la oscuridad")); return tr(`The dark bites: <span class="dmg">−${bite}</span>.`, `La oscuridad muerde: <span class="dmg">−${bite}</span>.`); }
   return "";
 }
 function hurt(n, by) { if (n <= 0) return; S.hp -= n; if (by) S.killer = by; fx("hurt"); }
@@ -802,7 +1102,7 @@ function heal(n) { const h = Math.max(0, Math.min(n, S.maxHp - S.hp)); S.hp += h
 function addGold(g) { S.gold += g; if (g > 0) fx("gold"); return g; }
 function checkDeath() {
   if (S.hp > 0) return false;
-  if (has("feather") && !S.revived) { S.revived = true; S.hp = 8; say("<b>The Ember Feather flares. You rise again.</b>"); fx("relic"); return false; }
+  if (has("feather") && !S.revived) { S.revived = true; S.hp = 8; say(tr("<b>The Ember Feather flares. You rise again.</b>", `<b>${The_(RELICS.feather)} llamea. Te levantas de nuevo.</b>`)); fx("relic"); return false; }
   S.hp = 0; finish(false); return true;
 }
 
@@ -810,13 +1110,13 @@ function chooseNode(id) {
   if (S.phase !== "map" || !reachable().includes(id)) return;
   const n = node(id), parts = [];
   parts.push(spendOil(stepCost()));
-  if (S.jump) { S.jump = false; hurt(6, "the fall"); parts.push(`You land hard: <span class="dmg">−6</span>.`); }
-  if (S.poison > 0) { S.poison--; hurt(1, "poison"); parts.push(`Poison <span class="dmg">−1</span>.`); }
-  if (areaOf(n.row) === 2 && R() < 0.25) { S.poison += 1; parts.push("Spores drift down. Poison 1."); }
+  if (S.jump) { S.jump = false; hurt(6, tr("the fall", "la caída")); parts.push(tr(`You land hard: <span class="dmg">−6</span>.`, `Caes de golpe: <span class="dmg">−6</span>.`)); }
+  if (S.poison > 0) { S.poison--; hurt(1, tr("poison", "el veneno")); parts.push(tr(`Poison <span class="dmg">−1</span>.`, `Veneno <span class="dmg">−1</span>.`)); }
+  if (areaOf(n.row) === 2 && R() < 0.25) { S.poison += 1; parts.push(tr("Spores drift down. Poison 1.", "Caen esporas. Veneno 1.")); }
   if (has("ledger")) addGold(1);
-  if (om("dark") && n.hide && !n.visited) parts.push(`Behind the shut door: <span class="gold">+${addGold(4)} gold</span>.`);
+  if (om("dark") && n.hide && !n.visited) parts.push(tr(`Behind the shut door: <span class="gold">+${addGold(4)} gold</span>.`, `Tras la puerta cerrada: <span class="gold">+${addGold(4)} de oro</span>.`));
   S.pos = id; S.row = n.row; n.visited = true; S.trail.push(id);
-  if (n.ironKey) { n.ironKey = false; S.keys = (S.keys || 0) + 1; parts.push("<b>You find an old iron key.</b>"); fx("gold"); }
+  if (n.ironKey) { n.ironKey = false; S.keys = (S.keys || 0) + 1; parts.push(tr("<b>You find an old iron key.</b>", "<b>Encuentras una vieja llave de hierro.</b>")); fx("gold"); }
   S.path += nodeLook(n, true)[0][0];
   n.hide = false;
   fx("step");
@@ -832,15 +1132,15 @@ function enterRoom(n, msg) {
     case "elite": startFight(n.enc, msg, { elite: true }); break;
     case "boss": startFight([n.key], msg, { boss: true }); break;
     case "chest":
-      if (n.mimic) { startFight(["mimic"], `<b>The chest has teeth.</b> ${msg}`); break; }
-      S.room = { type: "chest", gold: n.gold, item: n.item }; say(`A chest sits in the dust. ${msg}`); break;
-    case "vault": S.room = { type: "vault", gold: 10 + rnd(8) * t }; say(`A sealed vault, half-flooded with old coins. ${msg}`); break;
-    case "trap": { const tr = TRAPS[n.trap]; S.room = { type: "trap", name: tr.name, txt: tr.txt, dmg: tr.base + t, poison: tr.poison || 0, gold: n.gold }; say(`A trap blocks the way. ${msg}`); break; }
+      if (n.mimic) { startFight(["mimic"], `${tr("<b>The chest has teeth.</b>", "<b>El cofre tiene dientes.</b>")} ${msg}`); break; }
+      S.room = { type: "chest", gold: n.gold, item: n.item }; say(`${tr("A chest sits in the dust.", "Un cofre espera en el polvo.")} ${msg}`); break;
+    case "vault": S.room = { type: "vault", gold: 10 + rnd(8) * t }; say(`${tr("A sealed vault, half-flooded with old coins.", "Una bóveda sellada, medio anegada de monedas viejas.")} ${msg}`); break;
+    case "trap": { const tp = TRAPS[n.trap]; S.room = { type: "trap", name: tp.name, txt: tp.txt, dmg: tp.base + t, poison: tp.poison || 0, gold: n.gold }; say(`${tr("A trap blocks the way.", "Una trampa bloquea el paso.")} ${msg}`); break; }
     case "event": S.room = { type: "event", ev: n.ev }; say(`${EVENTS[n.ev].txt} ${msg}`); break;
-    case "fire": S.room = { type: "fire" }; say(`Someone left embers burning. ${msg}`); break;
-    case "shrine": S.room = { type: "shrine" }; say(`An old shrine hums quietly. ${msg}`); break;
-    case "shop": S.room = { type: "shop", stock: makeStock() }; say(`A peddler nods from the shadows. ${msg}`); break;
-    case "locked": S.room = { type: "locked", gold: 22 + rnd(10) }; say(`${S.keys ? "An iron door. Your key fits the lock." : "An iron door, sealed tight. You have no key."} ${msg}`); break;
+    case "fire": S.room = { type: "fire" }; say(`${tr("Someone left embers burning.", "Alguien dejó brasas encendidas.")} ${msg}`); break;
+    case "shrine": S.room = { type: "shrine" }; say(`${tr("An old shrine hums quietly.", "Un viejo santuario zumba en silencio.")} ${msg}`); break;
+    case "shop": S.room = { type: "shop", stock: makeStock() }; say(`${tr("A peddler nods from the shadows.", "Un buhonero te saluda desde las sombras.")} ${msg}`); break;
+    case "locked": S.room = { type: "locked", gold: 22 + rnd(10) }; say(`${S.keys ? tr("An iron door. Your key fits the lock.", "Una puerta de hierro. Tu llave encaja en la cerradura.") : tr("An iron door, sealed tight. You have no key.", "Una puerta de hierro, bien cerrada. No tienes llave.")} ${msg}`); break;
   }
   if (S.phase === "room") { save(); render(); }
 }
@@ -889,10 +1189,10 @@ function startFight(keys, msg, flags = {}) {
   S.st = { burn: 0, stun: 0, weak: 0 }; S.corrode = 0; S.riposte = 0; S.skillUsed = false; S.mortify = false; S.strikes = 0;
   const names = mons.map(monName), first = [];
   for (const m of mons) if (m.trait === "swift") {
-    const taken = Math.max(0, m.atk - defVal()); hurt(taken, MB(m).name);
-    first.push(`The ${MB(m).name} strikes first: <span class="dmg">−${taken}</span>.`);
+    const taken = Math.max(0, m.atk - defVal()); hurt(taken, tr(MB(m).name, the_(MB(m))));
+    first.push(tr(`${The_(MB(m))} strikes first: <span class="dmg">−${taken}</span>.`, `${The_(MB(m))} golpea primero: <span class="dmg">−${taken}</span>.`));
   }
-  say(`<b>${names.join(" and ")}</b> block${keys.length > 1 ? "" : "s"} the way.${msg ? " " + msg : ""}${first.length ? " " + first.join(" ") : ""}`);
+  say(`<b>${names.join(tr(" and ", " y "))}</b>${tr(` block${keys.length > 1 ? "" : "s"} the way.`, ` te ${keys.length > 1 ? "cierran" : "cierra"} el paso.`)}${msg ? " " + msg : ""}${first.length ? " " + first.join(" ") : ""}`);
   if (first.length) checkDeath();
 }
 function monsterDamage(m, it) {
@@ -915,28 +1215,28 @@ const target = () => S.room.mons[S.room.target] || S.room.mons[0];
 function strike(m, parts) {
   const b = MB(m);
   let dmg = atkVal(), note = [];
-  if (S.hero === "rogue" && S.room.firstStrike) { dmg *= 2; note.push("double"); }
+  if (S.hero === "rogue" && S.room.firstStrike) { dmg *= 2; note.push(tr("double", "doble")); }
   S.room.firstStrike = false;
   if (has("glass")) dmg *= 2;
-  if (S.st.weak) { dmg = Math.ceil(dmg / 2); S.st.weak = 0; note.push("weakened"); }
+  if (S.st.weak) { dmg = Math.ceil(dmg / 2); S.st.weak = 0; note.push(tr("weakened", "debilitado")); }
   if (S.mortify) { dmg *= 3; S.mortify = false; note.push("triple"); }
-  if (S.riposte) { dmg += S.riposte; note.push(`+${S.riposte} riposte`); S.riposte = 0; }
-  if (has("dice")) { const r = 1 + rnd(6); if (r === 1) { dmg = 0; note.push("rolled 1"); } else if (r === 6) { dmg *= 3; note.push("rolled 6"); } }
+  if (S.riposte) { dmg += S.riposte; note.push(tr(`+${S.riposte} riposte`, `+${S.riposte} de contraataque`)); S.riposte = 0; }
+  if (has("dice")) { const r = 1 + rnd(6); if (r === 1) { dmg = 0; note.push(tr("rolled 1", "sacas 1")); } else if (r === 6) { dmg *= 3; note.push(tr("rolled 6", "sacas 6")); } }
   S.strikes++;
   const it = intentOf(m);
-  if (it === "evade" && !m.st.stun) { parts.push(`You swing at the ${b.name}. It flutters aside.`); return; }
+  if (it === "evade" && !m.st.stun) { parts.push(tr(`You swing at ${the_(b)}. It flutters aside.`, `Le tiras un tajo ${al_(b)}, pero se aparta revoloteando.`)); return; }
   const block = (it === "guard" && !m.st.stun ? m.atk + 2 : 0) + (b.armor || 0) + (m.armor || 0);
   const dealt = dmg > 0 ? Math.max(0, dmg - block) + m.st.bleed : 0;
   m.hp -= dealt;
   const adds = [];
-  if (dealt > 0 && m.trait === "enraged" && (m.rage || 0) < 3) { m.rage = (m.rage || 0) + 1; m.atk++; adds.push("it rages"); }
-  if (dmg > 0 && m.trait === "thorned") { hurt(1, MB(m).name); adds.push(`thorns <span class="dmg">−1</span>`); }
+  if (dealt > 0 && m.trait === "enraged" && (m.rage || 0) < 3) { m.rage = (m.rage || 0) + 1; m.atk++; adds.push(tr("it rages", "se enfurece")); }
+  if (dmg > 0 && m.trait === "thorned") { hurt(1, tr(MB(m).name, the_(MB(m)))); adds.push(tr(`thorns <span class="dmg">−1</span>`, `espinas <span class="dmg">−1</span>`)); }
   if (dmg > 0) {
-    if (has("serrated")) { m.st.bleed += 1; adds.push("bleed"); }
-    if (has("venom")) { m.st.poison += 1; adds.push("poison"); }
-    if (has("pommel") && S.strikes % 3 === 0) { m.st.stun = 1; stat().stuns++; adds.push("stunned"); }
+    if (has("serrated")) { m.st.bleed += 1; adds.push(tr("bleed", "sangrado")); }
+    if (has("venom")) { m.st.poison += 1; adds.push(tr("poison", "veneno")); }
+    if (has("pommel") && S.strikes % 3 === 0) { m.st.stun = 1; stat().stuns++; adds.push(tr("stunned", "aturdimiento")); }
   }
-  parts.push(`You strike the ${b.name}: <span class="dmg">${dealt}</span>${note.length ? ` (${note.join(", ")})` : ""}${block && dmg ? `, ${Math.min(dmg, block)} blocked` : ""}${adds.length ? `, ${adds.join(", ")}` : ""}.`);
+  parts.push(`${tr(`You strike ${the_(b)}`, `Golpeas ${al_(b)}`)}: <span class="dmg">${dealt}</span>${note.length ? ` (${note.join(", ")})` : ""}${block && dmg ? tr(`, ${Math.min(dmg, block)} blocked`, `, ${Math.min(dmg, block)} bloqueado${Math.min(dmg, block) === 1 ? "" : "s"}`) : ""}${adds.length ? `, ${adds.join(", ")}` : ""}.`);
   fx(dealt ? "hit" : "block");
 }
 
@@ -949,23 +1249,23 @@ function act(kind, arg) {
     case "sneak": {
       if (!room.fresh || room.boss) return;
       stat().sneaks++; stat().fled = true;
-      parts.push("You slip past while they look the other way.", spendOil(sneakCost()));
-      if (has("cloak")) parts.push(`You lift <span class="gold">${addGold(3)} gold</span> on the way.`);
+      parts.push(tr("You slip past while they look the other way.", "Te escabulles mientras miran hacia otro lado."), spendOil(sneakCost()));
+      if (has("cloak")) parts.push(tr(`You lift <span class="gold">${addGold(3)} gold</span> on the way.`, `De paso te llevas <span class="gold">${addGold(3)} de oro</span>.`));
       say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
     }
     case "flee": {
       if (room.boss) return;
       const raw = Math.max(0, ...alive().map(x => Math.ceil(monsterDamage(x, intentOf(x)) / 2)));
       const taken = Math.max(0, raw - defVal()); stat().fled = true;
-      hurt(taken, "a parting blow"); parts.push(`You run. A parting blow: <span class="dmg">−${taken}</span>.`, spendOil(2));
+      hurt(taken, tr("a parting blow", "un golpe por la espalda")); parts.push(tr(`You run. A parting blow: <span class="dmg">−${taken}</span>.`, `Huyes. Un golpe por la espalda: <span class="dmg">−${taken}</span>.`), spendOil(2));
       say(parts.filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
     }
-    case "smoke": if (room.boss) return; useItem("smoke"); stat().fled = true; say("Smoke fills the corridor. You slip away."); return leaveRoom();
-    case "recover": S.st.stun = 0; parts.push("You shake off the daze."); break;
+    case "smoke": if (room.boss) return; useItem("smoke"); stat().fled = true; say(tr("Smoke fills the corridor. You slip away.", "El humo llena el pasillo. Te escabulles.")); return leaveRoom();
+    case "recover": S.st.stun = 0; parts.push(tr("You shake off the daze.", "Te sacudes el aturdimiento.")); break;
     case "strike": strike(m, parts); break;
     case "guard": {
-      if (has("glass")) return; guarding = true; stat().guards++; parts.push("You raise your guard.");
-      if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(`The censer smoulders: <span class="gold">+1 oil</span>.`); }
+      if (has("glass")) return; guarding = true; stat().guards++; parts.push(tr("You raise your guard.", "Te cubres."));
+      if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(tr(`The censer smoulders: <span class="gold">+1 oil</span>.`, `El incensario humea: <span class="gold">+1 de aceite</span>.`)); }
       break;
     }
     case "item": if (!useCombatItem(arg, m, parts)) return; break;
@@ -982,23 +1282,23 @@ function act(kind, arg) {
 function useCombatItem(id, m, parts) {
   if (!S.items.includes(id) || id === "smoke") return false;
   useItem(id);
-  if (id === "potion") parts.push(`You drink: <span class="heal">+${heal(pot(8))}</span>.`);
-  if (id === "bomb") { const d = pot(has("satchel") ? 12 : 8); alive().forEach(x => { x.hp -= d; if (has("tinder")) x.st.burn += 3; }); parts.push(`The bomb bursts: <span class="dmg">${d}</span> to everything${has("tinder") ? ", and it all burns" : ""}.`); fx("hit"); }
-  if (id === "firepot") { m.st.burn += pot(4); parts.push(`The ${MB(m).name} catches fire: burn ${pot(4)}.`); }
-  if (id === "knives") { m.hp -= pot(4); m.st.bleed += 2; parts.push(`Knives find the ${MB(m).name}: <span class="dmg">${pot(4)}</span>, bleed 2.`); fx("hit"); }
-  if (id === "antidote") { S.poison = 0; S.st.burn = 0; parts.push(`The antidote clears your blood: <span class="heal">+${heal(pot(3))}</span>.`); }
+  if (id === "potion") parts.push(tr(`You drink: <span class="heal">+${heal(pot(8))}</span>.`, `Bebes: <span class="heal">+${heal(pot(8))}</span>.`));
+  if (id === "bomb") { const d = pot(has("satchel") ? 12 : 8); alive().forEach(x => { x.hp -= d; if (has("tinder")) x.st.burn += 3; }); parts.push(tr(`The bomb bursts: <span class="dmg">${d}</span> to everything${has("tinder") ? ", and it all burns" : ""}.`, `La bomba estalla: <span class="dmg">${d}</span> a todos${has("tinder") ? ", y todo arde" : ""}.`)); fx("hit"); }
+  if (id === "firepot") { m.st.burn += pot(4); parts.push(tr(`${The_(MB(m))} catches fire: burn ${pot(4)}.`, `${The_(MB(m))} se prende fuego: quemadura ${pot(4)}.`)); }
+  if (id === "knives") { m.hp -= pot(4); m.st.bleed += 2; parts.push(tr(`Knives find ${the_(MB(m))}: <span class="dmg">${pot(4)}</span>, bleed 2.`, `Los cuchillos alcanzan ${al_(MB(m))}: <span class="dmg">${pot(4)}</span>, sangrado 2.`)); fx("hit"); }
+  if (id === "antidote") { S.poison = 0; S.st.burn = 0; parts.push(tr(`The antidote clears your blood: <span class="heal">+${heal(pot(3))}</span>.`, `El antídoto te limpia la sangre: <span class="heal">+${heal(pot(3))}</span>.`)); }
   return true;
 }
 function useSkill(m, parts) {
   const sk = SKILLS[HEROES[S.hero].skill];
   if (sk.once && S.skillUsed) return null;
   switch (HEROES[S.hero].skill) {
-    case "bash": { const d = 2 + defVal() * 2; m.hp -= d; m.st.stun = 1; stat().stuns++; parts.push(`Shield bash: <span class="dmg">${d}</span>, the ${MB(m).name} reels.`); fx("hit"); break; }
-    case "cheap": { const d = atkVal() + m.st.bleed; m.hp -= d; m.st.bleed += 2; parts.push(`Cheap shot: <span class="dmg">${d}</span>, bleed 2.`); fx("hit"); break; }
-    case "flare": { if (!has("blood") && S.oil < 2) return null; parts.push(spendOil(2) || "You pour oil on the wick."); alive().forEach(x => x.st.burn += 4); parts.push("Flame washes over every enemy: burn 4."); break; }
-    case "brew": { if (S.items.length >= cap()) return null; const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(`You brew a ${ITEMS[it].name.toLowerCase()}.`); break; }
-    case "toll": { const n = alive().length; alive().forEach(x => x.st.stun = 1); stat().stuns += n; parts.push("The bell tolls. Every enemy reels."); fx("block"); break; }
-    case "mortify": { hurt(3, "your own penance"); S.mortify = true; parts.push(`You bleed for strength: <span class="dmg">−3</span>. Your next strike is tripled.`); break; }
+    case "bash": { const d = 2 + defVal() * 2; m.hp -= d; m.st.stun = 1; stat().stuns++; parts.push(tr(`Shield bash: <span class="dmg">${d}</span>, ${the_(MB(m))} reels.`, `Golpe de escudo: <span class="dmg">${d}</span>, ${the_(MB(m))} se tambalea.`)); fx("hit"); break; }
+    case "cheap": { const d = atkVal() + m.st.bleed; m.hp -= d; m.st.bleed += 2; parts.push(tr(`Cheap shot: <span class="dmg">${d}</span>, bleed 2.`, `Golpe bajo: <span class="dmg">${d}</span>, sangrado 2.`)); fx("hit"); break; }
+    case "flare": { if (!has("blood") && S.oil < 2) return null; parts.push(spendOil(2) || tr("You pour oil on the wick.", "Viertes aceite en la mecha.")); alive().forEach(x => x.st.burn += 4); parts.push(tr("Flame washes over every enemy: burn 4.", "Las llamas bañan a todos los enemigos: quemadura 4.")); break; }
+    case "brew": { if (S.items.length >= cap()) return null; const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(tr(`You brew ${a_(ITEMS[it])}.`, `Preparas ${a_(ITEMS[it])}.`)); break; }
+    case "toll": { const n = alive().length; alive().forEach(x => x.st.stun = 1); stat().stuns += n; parts.push(tr("The bell tolls. Every enemy reels.", "La campana tañe. Todos los enemigos se tambalean.")); fx("block"); break; }
+    case "mortify": { hurt(3, tr("your own penance", "tu propia penitencia")); S.mortify = true; parts.push(tr(`You bleed for strength: <span class="dmg">−3</span>. Your next strike is tripled.`, `Sangras para ganar fuerza: <span class="dmg">−3</span>. Tu próximo golpe hará el triple.`)); break; }
   }
   S.skillUsed = true;
   return sk.free ? "free" : "turn";
@@ -1012,21 +1312,21 @@ function reap(parts) {
     if (m.split > 0) {
       const hp = Math.max(2, Math.ceil(m.maxHp / 2));
       for (let i = 0; i < 2; i++) out.push({ ...m, hp, maxHp: hp, split: 0, pi: 0, stolen: 0, st: { poison: 0, burn: 0, bleed: 0, stun: 0, weak: 0 } });
-      parts.push(`The ${b.name} splits in two.`);
+      parts.push(tr(`${The_(b)} splits in two.`, `${The_(b)} se divide en dos.`));
       if (m.stolen) room.loot += m.stolen;
       continue;
     }
     if (areaOf(S.row) === 3 && !m.risen && !b.elite && !b.boss && R() < 0.33) {
       const hp = Math.max(2, Math.ceil(m.maxHp / 2));
       out.push({ ...m, hp, maxHp: hp, risen: true, pi: 0, st: { poison: 0, burn: 0, bleed: 0, stun: 0, weak: 0 } });
-      parts.push(`<b>The ${b.name} rises again.</b>`); continue;
+      parts.push(tr(`<b>${The_(b)} rises again.</b>`, `<b>${The_(b)} se levanta otra vez.</b>`)); continue;
     }
     S.kills++; meta.kills[m.key] = (meta.kills[m.key] || 0) + 1;
     room.loot += goldMul(2 + b.tier * 2 + rnd(3 + b.tier * 2)) + m.stolen;
-    parts.push(`<b>${b.name} falls.</b>`);
+    parts.push(tr(`<b>${b.name} falls.</b>`, `<b>${The_(b)} cae.</b>`));
     if (has("fang")) { const h = heal(2); if (h) parts.push(`<span class="heal">+${h}</span>.`); }
-    if (has("lure") && !has("blood") && S.oil < S.maxOil) { S.oil++; parts.push(`<span class="gold">+1 oil</span>.`); }
-    if (S.kills % 4 === 0) { S.atk++; parts.push("<b>Battle-hardened: +1 attack.</b>"); }
+    if (has("lure") && !has("blood") && S.oil < S.maxOil) { S.oil++; parts.push(tr(`<span class="gold">+1 oil</span>.`, `<span class="gold">+1 de aceite</span>.`)); }
+    if (S.kills % 4 === 0) { S.atk++; parts.push(tr("<b>Battle-hardened: +1 attack.</b>", "<b>Curtido en batalla: +1 de ataque.</b>")); }
   }
   room.mons = out;
   if (room.target >= out.length) room.target = 0;
@@ -1037,8 +1337,8 @@ function afterPlayer(parts, guarding, free) {
   if (!free) {
     for (const m of [...S.room.mons]) { if (m.hp > 0) monsterAct(m, guarding, parts); }
     // End of round: statuses tick.
-    if (S.poison > 0) { S.poison--; hurt(1, "poison"); parts.push(`Poison <span class="dmg">−1</span>.`); }
-    if (S.st.burn > 0) { S.st.burn--; hurt(2, "fire"); parts.push(`You burn: <span class="dmg">−2</span>.`); }
+    if (S.poison > 0) { S.poison--; hurt(1, tr("poison", "el veneno")); parts.push(tr(`Poison <span class="dmg">−1</span>.`, `Veneno <span class="dmg">−1</span>.`)); }
+    if (S.st.burn > 0) { S.st.burn--; hurt(2, tr("fire", "el fuego")); parts.push(tr(`You burn: <span class="dmg">−2</span>.`, `Te quemas: <span class="dmg">−2</span>.`)); }
     for (const m of S.room.mons) {
       if (m.st.poison > 0) { m.st.poison--; m.hp -= 1; }
       if (m.st.burn > 0) { m.st.burn--; m.hp -= 2; }
@@ -1055,10 +1355,10 @@ function afterPlayer(parts, guarding, free) {
 }
 function monsterAct(m, guarding, parts) {
   const b = MB(m);
-  if (m.st.stun) { m.st.stun = 0; parts.push(`The ${b.name} is stunned.`); return; }
+  if (m.st.stun) { m.st.stun = 0; parts.push(tr(`${The_(b)} is stunned.`, `${The_(b)} pierde el turno por el aturdimiento.`)); return; }
   const it = intentOf(m), raw = monsterDamage(m, it);
   m.st.weak = 0;
-  if (m.trait === "lightless") parts.push(spendOil(1) || `The ${b.name} drinks your light: <span class="gold">−1 oil</span>.`);
+  if (m.trait === "lightless") parts.push(spendOil(1) || tr(`${The_(b)} drinks your light: <span class="gold">−1 oil</span>.`, `${The_(b)} bebe tu luz: <span class="gold">−1 de aceite</span>.`));
   if (raw > 0) {
     let taken, blocked = 0;
     if (it === "pierce") taken = raw;
@@ -1067,38 +1367,38 @@ function monsterAct(m, guarding, parts) {
       blocked = Math.min(raw, shield); taken = raw - blocked;
       if (guarding && has("riposte") && blocked) S.riposte += blocked;
     }
-    hurt(taken, b.name); if (!taken) fx("block");
+    hurt(taken, tr(b.name, the_(b))); if (!taken) fx("block");
     if (taken && m.trait === "vampiric") m.hp = Math.min(m.maxHp, m.hp + taken);
     if (taken && m.trait === "venomous") { S.poison += 1; }
-    parts.push(`${b.name}: <span class="dmg">−${taken}</span>${blocked ? `, ${blocked} blocked` : ""}.`);
-    if (guarding && has("briar")) { m.hp -= 2; parts.push(`Thorns: <span class="dmg">2</span>.`); }
+    parts.push(`${b.name}: <span class="dmg">−${taken}</span>${blocked ? tr(`, ${blocked} blocked`, `, ${blocked} bloqueado${blocked === 1 ? "" : "s"}`) : ""}.`);
+    if (guarding && has("briar")) { m.hp -= 2; parts.push(tr(`Thorns: <span class="dmg">2</span>.`, `Espinas: <span class="dmg">2</span>.`)); }
   }
   switch (it) {
-    case "charge": parts.push(`The ${b.name} winds up.`); break;
-    case "burst": m.hp = 0; parts.push(`The ${b.name} bursts.`); break;
+    case "charge": parts.push(tr(`${The_(b)} winds up.`, `${The_(b)} toma impulso.`)); break;
+    case "burst": m.hp = 0; parts.push(tr(`${The_(b)} bursts.`, `${The_(b)} revienta.`)); break;
     case "guard": break;
-    case "heal": m.hp = Math.min(m.maxHp, m.hp + healAmt(m)); parts.push(`It mends <span class="heal">+${healAmt(m)}</span>.`); break;
-    case "healall": S.room.mons.forEach(x => { if (x.hp > 0) x.hp = Math.min(x.maxHp, x.hp + healAmt(m)); }); parts.push(`The ${b.name} rallies its kin.`); break;
-    case "poison": S.poison += 2 + (S.asc >= 9 ? 1 : 0) + (om("plague") ? 1 : 0); parts.push("You are poisoned."); break;
-    case "drain": parts.push(spendOil(1) || `Your flame gutters: <span class="gold">−1 oil</span>.`); break;
-    case "drain2": parts.push(spendOil(2) || `It gulps your light: <span class="gold">−2 oil</span>.`); break;
-    case "steal": { const g = stealAmt(m); S.gold -= g; m.stolen += g; if (g) parts.push(`It pockets <span class="gold">${g} gold</span>.`); break; }
-    case "corrode": S.corrode++; parts.push("Your armour pits and flakes."); break;
-    case "hex": S.st.weak = 1; parts.push("A curse settles on your arm."); break;
-    case "burn": S.st.burn += 2; parts.push("You catch fire."); break;
-    case "stun": if (!has("salts")) { S.st.stun = 1; parts.push("<b>You are stunned.</b>"); } break;
-    case "summon": if (S.room.mons.filter(x => x.hp > 0).length < 3) { S.room.mons.push(makeMonster(b.summon, S.row, true)); parts.push(`A ${MONSTERS[b.summon].name.toLowerCase()} answers the call.`); } break;
+    case "heal": m.hp = Math.min(m.maxHp, m.hp + healAmt(m)); parts.push(tr(`It mends <span class="heal">+${healAmt(m)}</span>.`, `Se cura <span class="heal">+${healAmt(m)}</span>.`)); break;
+    case "healall": S.room.mons.forEach(x => { if (x.hp > 0) x.hp = Math.min(x.maxHp, x.hp + healAmt(m)); }); parts.push(tr(`${The_(b)} rallies its kin.`, `${The_(b)} reanima a los suyos.`)); break;
+    case "poison": S.poison += 2 + (S.asc >= 9 ? 1 : 0) + (om("plague") ? 1 : 0); parts.push(tr("You are poisoned.", "Te envenena.")); break;
+    case "drain": parts.push(spendOil(1) || tr(`Your flame gutters: <span class="gold">−1 oil</span>.`, `Tu llama titila: <span class="gold">−1 de aceite</span>.`)); break;
+    case "drain2": parts.push(spendOil(2) || tr(`It gulps your light: <span class="gold">−2 oil</span>.`, `Se traga tu luz: <span class="gold">−2 de aceite</span>.`)); break;
+    case "steal": { const g = stealAmt(m); S.gold -= g; m.stolen += g; if (g) parts.push(tr(`It pockets <span class="gold">${g} gold</span>.`, `Se embolsa <span class="gold">${g} de oro</span>.`)); break; }
+    case "corrode": S.corrode++; parts.push(tr("Your armour pits and flakes.", "Tu armadura se carcome y se descascara.")); break;
+    case "hex": S.st.weak = 1; parts.push(tr("A curse settles on your arm.", "Una maldición se posa sobre tu brazo.")); break;
+    case "burn": S.st.burn += 2; parts.push(tr("You catch fire.", "Te prendes fuego.")); break;
+    case "stun": if (!has("salts")) { S.st.stun = 1; parts.push(tr("<b>You are stunned.</b>", "<b>El golpe te aturde.</b>")); } break;
+    case "summon": if (S.room.mons.filter(x => x.hp > 0).length < 3) { S.room.mons.push(makeMonster(b.summon, S.row, true)); parts.push(tr(`${cap1(a_(MONSTERS[b.summon]))} answers the call.`, `${cap1(a_(MONSTERS[b.summon]))} acude al llamado.`)); } break;
   }
   m.pi++;
 }
 function winFight(parts) {
   const room = S.room;
-  if (room.boss) { addGold(30); say(parts.concat("<b>The deep falls silent.</b>").join(" ")); return finish(true); }
+  if (room.boss) { addGold(30); say(parts.concat(tr("<b>The deep falls silent.</b>", "<b>El abismo queda en silencio.</b>")).join(" ")); return finish(true); }
   addGold(room.loot);
-  parts.push(`<span class="gold">+${room.loot} gold</span>.`);
+  parts.push(tr(`<span class="gold">+${room.loot} gold</span>.`, `<span class="gold">+${room.loot} de oro</span>.`));
   if (!room.elite && R() < 0.2) {
-    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(`You find a ${ITEMS[it].name.toLowerCase()}.`); }
-    else if (S.hero === "penitent") { addGold(5); parts.push(`You find <span class="gold">5 more gold</span>.`); }
+    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(tr(`You find ${a_(ITEMS[it])}.`, `Encuentras ${a_(ITEMS[it])}.`)); }
+    else if (S.hero === "penitent") { addGold(5); parts.push(tr(`You find <span class="gold">5 more gold</span>.`, `Encuentras <span class="gold">5 de oro más</span>.`)); }
   }
   say(parts.filter(Boolean).join(" "));
   if (room.elite) { stat().elites++; return offerRelics(3); }
@@ -1112,7 +1412,7 @@ function offerRelics(n) {
 }
 function pickRelic(r) {
   if (S.phase !== "relic" || !S.relicOpts.includes(r)) return;
-  gainRelic(r); say(`You take the <b>${RELICS[r].name}</b>.`);
+  gainRelic(r); say(tr(`You take the <b>${RELICS[r].name}</b>.`, `Tomas <b>${the_(RELICS[r])}</b>.`));
   S.relicOpts = null; leaveRoom();
 }
 function gainRelic(r, quiet) {
@@ -1128,53 +1428,53 @@ function useItem(id) { const i = S.items.indexOf(id); if (i >= 0) { S.items.spli
 // =====================================================================
 function roomAction(a, arg) {
   const r = S.room; if (!r) return;
-  if (a === "leave") { say("You move on."); return leaveRoom(); }
+  if (a === "leave") { say(tr("You move on.", "Sigues adelante.")); return leaveRoom(); }
   if (r.type === "event") return eventAction(a);
   if (r.type === "trap") {
     if (a === "endure") {
-      const taken = Math.max(1, r.dmg - Math.floor(defVal() / 2)); hurt(taken, r.name);
+      const taken = Math.max(1, r.dmg - Math.floor(defVal() / 2)); hurt(taken, tr(r.name, a_(TRAPS.find(x => x.name === r.name) || r)));
       if (r.poison) S.poison += r.poison;
       const g = addGold(goldMul(r.gold));
-      say(`You push through: <span class="dmg">−${taken}</span>${r.poison ? ", poisoned" : ""}. Behind it, <span class="gold">${g} gold</span>.`);
+      say(tr(`You push through: <span class="dmg">−${taken}</span>${r.poison ? ", poisoned" : ""}. Behind it, <span class="gold">${g} gold</span>.`, `Te abres paso: <span class="dmg">−${taken}</span>${r.poison ? ", y te envenenas" : ""}. Detrás hay <span class="gold">${g} de oro</span>.`));
       if (checkDeath()) return; return leaveRoom();
     }
-    if (a === "around") { say(["You take the long way round.", spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom(); }
+    if (a === "around") { say([tr("You take the long way round.", "Das un largo rodeo."), spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom(); }
   }
   if (r.type === "chest" && a === "open") {
     const g = addGold(goldMul(r.gold)); let extra = "";
-    if (r.item) { if (S.items.length < cap()) { S.items.push(r.item); extra = `, and a ${ITEMS[r.item].name.toLowerCase()}`; } else extra = `. No room for the ${ITEMS[r.item].name.toLowerCase()}`; }
-    say(`Inside: <span class="gold">${g} gold</span>${extra}.`); return leaveRoom();
+    if (r.item) { if (S.items.length < cap()) { S.items.push(r.item); extra = tr(`, and ${a_(ITEMS[r.item])}`, ` y ${a_(ITEMS[r.item])}`); } else extra = tr(`. No room for the ${ITEMS[r.item].name.toLowerCase()}`, `. No te cabe ${the_(ITEMS[r.item]).toLowerCase()}`); }
+    say(tr(`Inside: <span class="gold">${g} gold</span>${extra}.`, `Dentro: <span class="gold">${g} de oro</span>${extra}.`)); return leaveRoom();
   }
   if (r.type === "locked" && a === "open") {
     if (!S.keys) return;
     S.keys--; const g = addGold(goldMul(r.gold)); let extra = "";
-    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); extra = `, a ${ITEMS[it].name.toLowerCase()}`; }
-    say(`The reliquary opens: <span class="gold">${g} gold</span>${extra}, and an old relic on the altar.`); return offerRelics(3);
+    if (S.items.length < cap()) { const it = pick(Object.keys(ITEMS)); S.items.push(it); extra = `, ${a_(ITEMS[it])}`; }
+    say(tr(`The reliquary opens: <span class="gold">${g} gold</span>${extra}, and an old relic on the altar.`, `El relicario se abre: <span class="gold">${g} de oro</span>${extra} y una vieja reliquia en el altar.`)); return offerRelics(3);
   }
-  if (r.type === "vault" && a === "open") { const g = addGold(goldMul(r.gold)); say(`You fill your pockets: <span class="gold">${g} gold</span>. Something else glints in the water.`); return offerRelics(3); }
+  if (r.type === "vault" && a === "open") { const g = addGold(goldMul(r.gold)); say(tr(`You fill your pockets: <span class="gold">${g} gold</span>. Something else glints in the water.`, `Te llenas los bolsillos: <span class="gold">${g} de oro</span>. Algo más brilla en el agua.`)); return offerRelics(3); }
   if (r.type === "fire") {
-    if (a === "rest") say(`You rest by the fire: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. The poison sweats out.`);
-    else if (a === "refill") { const o = Math.min(5, S.maxOil - S.oil); S.oil += o; say(`You refill the lantern from the embers: <span class="gold">+${o} oil</span>.`); }
+    if (a === "rest") say(tr(`You rest by the fire: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. The poison sweats out.`, `Descansas junto al fuego: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. Sudas el veneno.`));
+    else if (a === "refill") { const o = Math.min(5, S.maxOil - S.oil); S.oil += o; say(tr(`You refill the lantern from the embers: <span class="gold">+${o} oil</span>.`, `Rellenas el farol con las brasas: <span class="gold">+${o} de aceite</span>.`)); }
     else return;
-    if (om("shortwick")) { S.maxOil += 2; S.oil += 2; say(`The fire teaches your wick to burn longer: <span class="gold">+2 max oil</span>.`); }
+    if (om("shortwick")) { S.maxOil += 2; S.oil += 2; say(tr(`The fire teaches your wick to burn longer: <span class="gold">+2 max oil</span>.`, `El fuego le enseña a tu mecha a arder más: <span class="gold">+2 de aceite máx.</span>`)); }
     S.poison = 0; return leaveRoom();
   }
   if (r.type === "shrine") {
-    if (a === "might") { S.atk += 1; S.maxHp -= 3; S.hp = Math.min(S.hp, S.maxHp); say("The shrine takes blood and gives strength: <b>+1 attack</b>, −3 max health."); }
-    else if (a === "ward") { S.def += 1; S.maxOil -= 3; S.oil = Math.min(S.oil, S.maxOil); say("The shrine takes light and gives stone: <b>+1 block</b>, −3 max oil."); }
-    else if (a === "vigor") { S.maxHp += 4; S.hp += 4; say(`The shrine warms you: <span class="heal">+4 max health</span>.`); }
+    if (a === "might") { S.atk += 1; S.maxHp -= 3; S.hp = Math.min(S.hp, S.maxHp); say(tr("The shrine takes blood and gives strength: <b>+1 attack</b>, −3 max health.", "El santuario toma sangre y da fuerza: <b>+1 de ataque</b>, −3 de vida máx.")); }
+    else if (a === "ward") { S.def += 1; S.maxOil -= 3; S.oil = Math.min(S.oil, S.maxOil); say(tr("The shrine takes light and gives stone: <b>+1 block</b>, −3 max oil.", "El santuario toma luz y da piedra: <b>+1 de bloqueo</b>, −3 de aceite máx.")); }
+    else if (a === "vigor") { S.maxHp += 4; S.hp += 4; say(tr(`The shrine warms you: <span class="heal">+4 max health</span>.`, `El santuario te reconforta: <span class="heal">+4 de vida máx.</span>`)); }
     else return;
     fx("relic"); return leaveRoom();
   }
   if (r.type === "shop" && a === "buy") {
     const s = r.stock[arg]; if (!s || s.sold || S.gold < s.price) return;
-    if (s.kind === "item" && S.items.length >= cap()) { say(cap() ? `Your pack holds ${cap()} things. Use one first.` : "The Penitent carries nothing."); return render(); }
-    if (s.kind === "oil" && S.oil >= S.maxOil) { say("Your lantern is already full."); return render(); }
+    if (s.kind === "item" && S.items.length >= cap()) { say(cap() ? tr(`Your pack holds ${cap()} things. Use one first.`, `En tu morral caben ${cap()} cosas. Usa una primero.`) : tr("The Penitent carries nothing.", "El Penitente no carga nada.")); return render(); }
+    if (s.kind === "oil" && S.oil >= S.maxOil) { say(tr("Your lantern is already full.", "Tu farol ya está lleno.")); return render(); }
     if (s.kind === "item") S.items.push(s.id);
     if (s.kind === "oil") S.oil = Math.min(S.maxOil, S.oil + 5);
     if (s.kind === "relic") gainRelic(s.id);
     if (s.kind === "cure") S.poison = 0;
-    S.gold -= s.price; stat().spent += s.price; s.sold = true; say("The peddler pockets your coins."); fx("gold");
+    S.gold -= s.price; stat().spent += s.price; s.sold = true; say(tr("The peddler pockets your coins.", "El buhonero se guarda tus monedas.")); fx("gold");
     save(); render();
   }
 }
@@ -1186,47 +1486,47 @@ function eventAction(id) {
     case "cell:pick": {
       const m = spendOil(2); if (checkDeath()) return;
       const roll = rnd(3);
-      if (roll === 0) { say(`The prisoner presses a relic into your hand and runs. ${m}`); return offerRelics(2); }
-      if (roll === 1) { addGold(goldMul(8)); if (S.items.length < cap()) S.items.push("potion"); say(`The prisoner thanks you with gold and a draught. ${m}`); return leaveRoom(); }
-      startFight([pick(ENC[poolOf(S.row)].filter(e => e.length === 1))[0]], `The prisoner was never human. ${m}`);
+      if (roll === 0) { say(`${tr("The prisoner presses a relic into your hand and runs.", "El prisionero te pone una reliquia en la mano y huye.")} ${m}`); return offerRelics(2); }
+      if (roll === 1) { addGold(goldMul(8)); if (S.items.length < cap()) S.items.push("potion"); say(`${tr("The prisoner thanks you with gold and a draught.", "El prisionero te lo agradece con oro y un brebaje.")} ${m}`); return leaveRoom(); }
+      startFight([pick(ENC[poolOf(S.row)].filter(e => e.length === 1))[0]], `${tr("The prisoner was never human.", "El prisionero nunca fue humano.")} ${m}`);
       save(); return render();
     }
     case "well:drink":
-      if (coin) say(`The water is sweet: <span class="heal">+${heal(S.maxHp)}</span>.`); else { S.poison += 4; say("The water is foul. Poison 4."); }
+      if (coin) say(tr(`The water is sweet: <span class="heal">+${heal(S.maxHp)}</span>.`, `El agua es dulce: <span class="heal">+${heal(S.maxHp)}</span>.`)); else { S.poison += 4; say(tr("The water is foul. Poison 4.", "El agua está podrida. Veneno 4.")); }
       return leaveRoom();
-    case "well:toss": S.gold -= 5; S.maxOil += 2; S.oil = Math.min(S.maxOil, S.oil + 2); say(`The well glows faintly. <span class="gold">+2 max oil</span>.`); return leaveRoom();
-    case "stair:jump": S.jump = true; say("You look over the edge. Choose a room two floors down."); return leaveRoom();
-    case "stair:climb": say(["You climb down slowly.", spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
-    case "ghost:fill": hurt(5, "the ghost's bargain"); S.oil = S.maxOil; say(`The ghost fills your lamp. <span class="dmg">−5</span>.`); if (checkDeath()) return; return leaveRoom();
-    case "ghost:warm": { const m = spendOil(4); say(`Warmth floods back: <span class="heal">+${heal(10)}</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
-    case "dice:bet": if (coin) { addGold(10); say(`Sixes. <span class="gold">+10 gold</span>.`); } else { S.gold -= 10; say(`Snake eyes. <span class="dmg">−10 gold</span>.`); } return leaveRoom();
-    case "dice:blood": hurt(3, "a bad throw"); if (coin) { S.atk++; say(`You win the throw. <b>+1 attack</b>. <span class="dmg">−3</span>.`); } else say(`You lose the throw. <span class="dmg">−3</span>.`); if (checkDeath()) return; return leaveRoom();
-    case "armory:blade": S.atk += 2; S.def -= 1; say("You take the heavy blade. <b>+2 attack</b>, −1 block."); return leaveRoom();
-    case "armory:shield": S.def += 2; S.atk -= 1; say("You take the tower shield. <b>+2 block</b>, −1 attack."); return leaveRoom();
-    case "altar:swap": { const r = S.relics.pop(); say(`The altar takes the ${RELICS[r].name}.`); return offerRelics(3); }
-    case "altar:tithe": S.gold -= 10; S.poison = 0; S.maxHp += 3; S.hp += 3; say(`The bones rattle, satisfied. <span class="heal">+3 max health</span>.`); return leaveRoom();
+    case "well:toss": S.gold -= 5; S.maxOil += 2; S.oil = Math.min(S.maxOil, S.oil + 2); say(tr(`The well glows faintly. <span class="gold">+2 max oil</span>.`, `El pozo brilla tenuemente. <span class="gold">+2 de aceite máx.</span>`)); return leaveRoom();
+    case "stair:jump": S.jump = true; say(tr("You look over the edge. Choose a room two floors down.", "Te asomas al borde. Elige una sala dos pisos más abajo.")); return leaveRoom();
+    case "stair:climb": say([tr("You climb down slowly.", "Bajas despacio."), spendOil(2)].filter(Boolean).join(" ")); if (checkDeath()) return; return leaveRoom();
+    case "ghost:fill": hurt(5, tr("the ghost's bargain", "el trato del fantasma")); S.oil = S.maxOil; say(tr(`The ghost fills your lamp. <span class="dmg">−5</span>.`, `El fantasma llena tu farol. <span class="dmg">−5</span>.`)); if (checkDeath()) return; return leaveRoom();
+    case "ghost:warm": { const m = spendOil(4); say(`${tr("Warmth floods back:", "El calor vuelve a inundarte:")} <span class="heal">+${heal(10)}</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
+    case "dice:bet": if (coin) { addGold(10); say(tr(`Sixes. <span class="gold">+10 gold</span>.`, `Doble seis. <span class="gold">+10 de oro</span>.`)); } else { S.gold -= 10; say(tr(`Snake eyes. <span class="dmg">−10 gold</span>.`, `Doble uno. <span class="dmg">−10 de oro</span>.`)); } return leaveRoom();
+    case "dice:blood": hurt(3, tr("a bad throw", "una mala tirada")); if (coin) { S.atk++; say(tr(`You win the throw. <b>+1 attack</b>. <span class="dmg">−3</span>.`, `Ganas la tirada. <b>+1 de ataque</b>. <span class="dmg">−3</span>.`)); } else say(tr(`You lose the throw. <span class="dmg">−3</span>.`, `Pierdes la tirada. <span class="dmg">−3</span>.`)); if (checkDeath()) return; return leaveRoom();
+    case "armory:blade": S.atk += 2; S.def -= 1; say(tr("You take the heavy blade. <b>+2 attack</b>, −1 block.", "Tomas la hoja pesada. <b>+2 de ataque</b>, −1 de bloqueo.")); return leaveRoom();
+    case "armory:shield": S.def += 2; S.atk -= 1; say(tr("You take the tower shield. <b>+2 block</b>, −1 attack.", "Tomas el escudo de torre. <b>+2 de bloqueo</b>, −1 de ataque.")); return leaveRoom();
+    case "altar:swap": { const r = S.relics.pop(); say(tr(`The altar takes the ${RELICS[r].name}.`, `El altar se queda con ${the_(RELICS[r])}.`)); return offerRelics(3); }
+    case "altar:tithe": S.gold -= 10; S.poison = 0; S.maxHp += 3; S.hp += 3; say(tr(`The bones rattle, satisfied. <span class="heal">+3 max health</span>.`, `Los huesos traquetean, satisfechos. <span class="heal">+3 de vida máx.</span>`)); return leaveRoom();
     case "giant:rob":
-      if (R() < 0.6) { const g = addGold(goldMul(20 + rnd(15))); say(`It snores on. You take <span class="gold">${g} gold</span>.`); return leaveRoom(); }
-      startFight(["ogre"], "<b>One eye opens.</b>", { elite: true }); S.room.mons[0].hp = S.room.mons[0].maxHp = Math.round(S.room.mons[0].maxHp * 1.2);
+      if (R() < 0.6) { const g = addGold(goldMul(20 + rnd(15))); say(tr(`It snores on. You take <span class="gold">${g} gold</span>.`, `Sigue roncando. Te llevas <span class="gold">${g} de oro</span>.`)); return leaveRoom(); }
+      startFight(["ogre"], tr("<b>One eye opens.</b>", "<b>Se abre un ojo.</b>"), { elite: true }); S.room.mons[0].hp = S.room.mons[0].maxHp = Math.round(S.room.mons[0].maxHp * 1.2);
       save(); return render();
     case "shrooms:eat": {
       const r = rnd(3);
-      if (r === 0) { S.maxHp += 3; heal(3); say(`Delicious. <span class="heal">+3 max health</span>.`); }
-      else if (r === 1) { S.poison += 3; say("Your mouth goes numb. Poison 3."); }
-      else { S.atk++; say("Your blood runs hot. <b>+1 attack</b>."); }
+      if (r === 0) { S.maxHp += 3; heal(3); say(tr(`Delicious. <span class="heal">+3 max health</span>.`, `Delicioso. <span class="heal">+3 de vida máx.</span>`)); }
+      else if (r === 1) { S.poison += 3; say(tr("Your mouth goes numb. Poison 3.", "Se te adormece la boca. Veneno 3.")); }
+      else { S.atk++; say(tr("Your blood runs hot. <b>+1 attack</b>.", "Te hierve la sangre. <b>+1 de ataque</b>.")); }
       return leaveRoom();
     }
-    case "shrooms:dry": S.items.push("antidote"); say("You dry the caps into an antidote."); return leaveRoom();
-    case "oracle:reveal": S.gold -= 5; Object.values(S.map.nodes).forEach(n => n.hide = false); say("She names every room below. The map is clear."); return leaveRoom();
+    case "shrooms:dry": S.items.push("antidote"); say(tr("You dry the caps into an antidote.", "Secas los sombreros y haces un antídoto.")); return leaveRoom();
+    case "oracle:reveal": S.gold -= 5; Object.values(S.map.nodes).forEach(n => n.hide = false); say(tr("She names every room below. The map is clear.", "Ella nombra cada sala de abajo. El mapa queda claro.")); return leaveRoom();
     case "bell:ring":
-      startFight([pick(ELITES[poolOf(S.row)])], "<b>Something rises to the toll.</b>", { elite: true });
+      startFight([pick(ELITES[poolOf(S.row)])], tr("<b>Something rises to the toll.</b>", "<b>Algo sube al oír el tañido.</b>"), { elite: true });
       save(); return render();
-    case "bell:cut": { const m = spendOil(2); const g = addGold(goldMul(12)); say(`The bell drops into the dark. <span class="gold">+${g} gold</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
-    case "chart:charts": Object.values(S.map.nodes).forEach(n => n.hide = false); addGold(5); say(`Her charts name every room below. <span class="gold">+5 gold</span>.`); return leaveRoom();
-    case "chart:pack": { const it = pick(Object.keys(ITEMS)); S.items.push(it); say(`You find a ${ITEMS[it].name.toLowerCase()} in her pack.`); return leaveRoom(); }
-    case "forge:temper": { const m = spendOil(3); S.atk++; say(`The blade comes out keen. <b>+1 attack</b>. ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
-    case "forge:mend": { const m = spendOil(3); S.def++; say(`You hammer out the dents. <b>+1 block</b>. ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
-    case "oracle:fore": S.gold -= 12; S.foresight = true; say("Your eyes cloud, then clear. You see two moves ahead."); fx("relic"); return leaveRoom();
+    case "bell:cut": { const m = spendOil(2); const g = addGold(goldMul(12)); say(`${tr("The bell drops into the dark.", "La campana cae a la oscuridad.")} <span class="gold">+${g} ${tr("gold", "de oro")}</span>. ${m}`); if (checkDeath()) return; return leaveRoom(); }
+    case "chart:charts": Object.values(S.map.nodes).forEach(n => n.hide = false); addGold(5); say(tr(`Her charts name every room below. <span class="gold">+5 gold</span>.`, `Sus cartas nombran cada sala de abajo. <span class="gold">+5 de oro</span>.`)); return leaveRoom();
+    case "chart:pack": { const it = pick(Object.keys(ITEMS)); S.items.push(it); say(tr(`You find ${a_(ITEMS[it])} in her pack.`, `Encuentras ${a_(ITEMS[it])} en su morral.`)); return leaveRoom(); }
+    case "forge:temper": { const m = spendOil(3); S.atk++; say(`${tr("The blade comes out keen. <b>+1 attack</b>.", "La hoja sale afilada. <b>+1 de ataque</b>.")} ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
+    case "forge:mend": { const m = spendOil(3); S.def++; say(`${tr("You hammer out the dents. <b>+1 block</b>.", "Martillas las abolladuras. <b>+1 de bloqueo</b>.")} ${m}`); fx("relic"); if (checkDeath()) return; return leaveRoom(); }
+    case "oracle:fore": S.gold -= 12; S.foresight = true; say(tr("Your eyes cloud, then clear. You see two moves ahead.", "Se te nublan los ojos y luego se aclaran. Ves dos movimientos por delante.")); fx("relic"); return leaveRoom();
   }
 }
 
@@ -1237,18 +1537,18 @@ function finish(won) {
   checkBounty();
   let embers = Math.round((S.row + S.kills * 0.5 + (won ? 20 : 0)) * (1 + 0.1 * S.asc) * (S.wild ? 1.25 : 1) * (om("tide") ? 1.3 : 1) * (1 + 0.05 * offLv("ember")));
   const notes = [];
-  if (S.bounty && S.bounty.done) { embers += BOUNTIES[S.bounty.id].r; meta.bounties = (meta.bounties || 0) + 1; notes.push(`Bounty: ${BOUNTIES[S.bounty.id].txt} (+${BOUNTIES[S.bounty.id].r} embers)`); }
+  if (S.bounty && S.bounty.done) { embers += BOUNTIES[S.bounty.id].r; meta.bounties = (meta.bounties || 0) + 1; notes.push(tr(`Bounty: ${BOUNTIES[S.bounty.id].txt} (+${BOUNTIES[S.bounty.id].r} embers)`, `Encargo: ${BOUNTIES[S.bounty.id].txt} (+${BOUNTIES[S.bounty.id].r} brasas)`)); }
   if (won) { meta.bossWins = meta.bossWins || {}; meta.bossWins[S.boss] = 1; }
   meta.feats = meta.feats || {};
-  for (const f of FEATS) if (!meta.feats[f.id] && f.ok(won)) { meta.feats[f.id] = 1; embers += f.r; notes.push(`Feat: <b>${f.name}</b>. ${f.txt} (+${f.r} embers)`); }
+  for (const f of FEATS) if (!meta.feats[f.id] && f.ok(won)) { meta.feats[f.id] = 1; embers += f.r; notes.push(tr(`Feat: <b>${f.name}</b>. ${f.txt} (+${f.r} embers)`, `Hazaña: <b>${f.name}</b>. ${f.txt} (+${f.r} brasas)`)); }
   meta.embers += embers;
   meta.bestScore = Math.max(meta.bestScore, S.score);
   if (S.wild) meta.wildBest = Math.max(meta.wildBest || 0, S.score);
   if (won) {
     meta.wins++;
     if (S.wild) meta.wildWins = (meta.wildWins || 0) + 1;
-    if (!meta.wildOpen && !S.wild) { meta.wildOpen = 1; notes.push("Wild Deep is open: traits on every monster, two omens, and a sealed reliquary."); }
-    if (!S.daily && !S.wild && S.asc === meta.ascMax && meta.ascMax < 10) { meta.ascMax++; notes.push(`Ascension ${meta.ascMax} unlocked: ${ASC[meta.ascMax]}`); }
+    if (!meta.wildOpen && !S.wild) { meta.wildOpen = 1; notes.push(tr("Wild Deep is open: traits on every monster, two omens, and a sealed reliquary.", "Se abre el Abismo Salvaje: rasgos en cada monstruo, dos presagios y un relicario sellado.")); }
+    if (!S.daily && !S.wild && S.asc === meta.ascMax && meta.ascMax < 10) { meta.ascMax++; notes.push(tr(`Ascension ${meta.ascMax} unlocked: ${ASC[meta.ascMax]}`, `Ascensión ${meta.ascMax} desbloqueada: ${ASC[meta.ascMax]}`)); }
   }
   if (S.daily && !meta.daily[S.daily]) meta.daily[S.daily] = { score: S.score, row: S.row, won, hero: S.hero };
   meta.history.unshift({ d: today(), hero: S.hero, asc: S.asc, wild: !!S.wild, row: S.row, won, score: S.score, daily: S.daily, relics: S.relics.slice(), killer: won ? "" : S.killer, boss: S.boss });
@@ -1263,6 +1563,12 @@ function finish(won) {
 // =====================================================================
 // Rendering
 // =====================================================================
+if (ES) {
+  document.querySelector(".vital.hp .k").textContent = "VIDA";
+  document.querySelector(".vital.oil .k").textContent = "ACEITE";
+  document.querySelectorAll(".vital").forEach(e => { e.style.gridTemplateColumns = "3.9em 1fr auto"; });
+  $("menuBtn").textContent = "≡ menú"; $("menuBtn").setAttribute("aria-label", "Abrir menú");
+}
 const glyph = (g, col, cls = "g") => `<span class="${cls}" style="color:${col}">${g}</span>`;
 function cells(v, max, n = 12) {
   const on = Math.round(clamp(v / max, 0, 1) * n);
@@ -1274,19 +1580,19 @@ function cmd(act, name, desc, o = {}) {
   return `<button class="cmd ${o.hot ? "hot" : ""} ${o.cls || ""}" data-act="${act}" ${o.arg !== undefined ? `data-arg="${o.arg}"` : ""} data-k="${k}" ${o.off ? "disabled" : ""}><kbd>${k}</kbd><span class="cn">${name}</span><span class="cd">${desc}</span></button>`;
 }
 function nodeLook(n, real) {
-  if (!real && n.hide && !has("eye") && !n.visited) return ["+", "#c89b4a", "Shut door", "Anything could be behind it."];
+  if (!real && n.hide && !has("eye") && !n.visited) return ["+", "#c89b4a", tr("Shut door", "Puerta cerrada"), tr("Anything could be behind it.", "Detrás puede haber cualquier cosa.")];
   switch (n.type) {
-    case "monster": { const b = MONSTERS[n.enc[0]]; return [b.g + (n.enc.length > 1 ? "+" : ""), b.col, n.enc.map(k => MONSTERS[k].name).join(" and "), "A fight."]; }
-    case "elite": { const b = MONSTERS[n.enc[0]]; return [b.g, b.col, b.name, "Elite fight. Drops a relic."]; }
-    case "boss": { const b = MONSTERS[n.key]; return [b.g, b.col, b.name, "The bottom of the Deep."]; }
-    case "trap": return ["^", "#e0493c", TRAPS[n.trap].name, "A trap: take damage for gold, or pay oil to go round."];
-    case "chest": return ["$", "#ffad42", "Chest", "Gold, maybe an item."];
-    case "vault": return ["%", "#ffad42", "Flooded Vault", "Gold and a relic."];
-    case "locked": return ["≡", "#ffad42", "Sealed Reliquary", "Needs a key. Gold, an item and a relic."];
-    case "event": return ["?", "#c3a8f0", EVENTS[n.ev].name, "A choice."];
-    case "fire": return ["¤", "#ff8a3d", "Campfire", "Rest or refuel."];
-    case "shrine": return ["_", "#8cc6dc", "Shrine", "Trade health or oil for power."];
-    case "shop": return ["P", "#d9b44a", "Peddler", "Buy items, oil and relics."];
+    case "monster": { const b = MONSTERS[n.enc[0]]; return [b.g + (n.enc.length > 1 ? "+" : ""), b.col, n.enc.map(k => MONSTERS[k].name).join(tr(" and ", " y ")), tr("A fight.", "Un combate.")]; }
+    case "elite": { const b = MONSTERS[n.enc[0]]; return [b.g, b.col, b.name, tr("Elite fight. Drops a relic.", "Combate de élite. Suelta una reliquia.")]; }
+    case "boss": { const b = MONSTERS[n.key]; return [b.g, b.col, b.name, tr("The bottom of the Deep.", "El fondo del abismo.")]; }
+    case "trap": return ["^", "#e0493c", TRAPS[n.trap].name, tr("A trap: take damage for gold, or pay oil to go round.", "Una trampa: recibe daño a cambio de oro, o paga aceite para rodearla.")];
+    case "chest": return ["$", "#ffad42", tr("Chest", "Cofre"), tr("Gold, maybe an item.", "Oro, quizá un objeto.")];
+    case "vault": return ["%", "#ffad42", tr("Flooded Vault", "Bóveda anegada"), tr("Gold and a relic.", "Oro y una reliquia.")];
+    case "locked": return ["≡", "#ffad42", tr("Sealed Reliquary", "Relicario sellado"), tr("Needs a key. Gold, an item and a relic.", "Necesita una llave. Oro, un objeto y una reliquia.")];
+    case "event": return ["?", "#c3a8f0", EVENTS[n.ev].name, tr("A choice.", "Una decisión.")];
+    case "fire": return ["¤", "#ff8a3d", tr("Campfire", "Fogata"), tr("Rest or refuel.", "Descansa o recarga aceite.")];
+    case "shrine": return ["_", "#8cc6dc", tr("Shrine", "Santuario"), tr("Trade health or oil for power.", "Cambia vida o aceite por poder.")];
+    case "shop": return ["P", "#d9b44a", tr("Peddler", "Buhonero"), tr("Buy items, oil and relics.", "Compra objetos, aceite y reliquias.")];
   }
   return ["?", "#888", "", ""];
 }
@@ -1318,11 +1624,11 @@ function renderMap() {
   areasOf(S).forEach((a, i) => { const b = BIOMES[a]; labels += `<div class="biome" style="top:${rowY(i * 5 + 1) - 36}px;color:${b.col}"><span>${b.name}</span></div>`; });
   const nb = BIOMES[areaOf(Math.min(ROWS, S.row + 1))];
   $("stage").className = "stage";
-  $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? "Jump: pick a room two floors down" : S.pos ? "Pick the next room" : "Pick your first room"}</span><span>next: ${stepCost()} oil</span></div>
+  $("stage").innerHTML = `<div class="prompt"><span>${S.jump ? tr("Jump: pick a room two floors down", "Salto: elige una sala dos pisos más abajo") : S.pos ? tr("Pick the next room", "Elige la siguiente sala") : tr("Pick your first room", "Elige tu primera sala")}</span><span>${tr(`next: ${stepCost()} oil`, `próximo: ${stepCost()} de aceite`)}</span></div>
     <div class="mapwrap" id="mapwrap"><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${lines}</svg>${labels}${html}</div></div>
     <div class="passive">${nb.name}: ${nb.rule}</div>
     ${(S.omens || []).map(k => `<div class="passive omen"><b>${OMENS[k].name}</b> · ${OMENS[k].txt}</div>`).join("")}
-    ${S.bounty ? (() => { const B = BOUNTIES[S.bounty.id], [h, n] = B.prog(); return `<div class="passive bounty">${S.bounty.done ? "✓ " : ""}<b>Bounty</b> · ${B.txt}${n > 1 && !S.bounty.done ? ` (${Math.min(h, n)}/${n})` : ""} · <span class="gold">+${B.r} embers</span></div>`; })() : ""}`;
+    ${S.bounty ? (() => { const B = BOUNTIES[S.bounty.id], [h, n] = B.prog(); return `<div class="passive bounty">${S.bounty.done ? "✓ " : ""}<b>${tr("Bounty", "Encargo")}</b> · ${B.txt}${n > 1 && !S.bounty.done ? ` (${Math.min(h, n)}/${n})` : ""} · <span class="gold">+${B.r} ${tr("embers", "brasas")}</span></div>`; })() : ""}`;
   const w = $("mapwrap");
   w.style.scrollBehavior = "auto";
   w.scrollTop = Math.max(0, rowY(Math.max(1, S.row)) - w.clientHeight * 0.3);
@@ -1331,13 +1637,13 @@ function renderMap() {
 
 function renderFight() {
   const room = S.room, boss = room.boss;
-  const statusChips = st => [st.poison ? `<span class="chip" style="color:#9fd35f">poison ${st.poison}</span>` : "", st.burn ? `<span class="chip" style="color:#ef6b3a">burn ${st.burn}</span>` : "", st.bleed ? `<span class="chip" style="color:#e0493c">bleed ${st.bleed}</span>` : "", st.stun ? `<span class="chip" style="color:#8cc6dc">stunned</span>` : "", st.weak ? `<span class="chip" style="color:#c3a8f0">weak</span>` : ""].join("");
+  const statusChips = st => [st.poison ? `<span class="chip" style="color:#9fd35f">${tr("poison", "veneno")} ${st.poison}</span>` : "", st.burn ? `<span class="chip" style="color:#ef6b3a">${tr("burn", "quema")} ${st.burn}</span>` : "", st.bleed ? `<span class="chip" style="color:#e0493c">${tr("bleed", "sangrado")} ${st.bleed}</span>` : "", st.stun ? `<span class="chip" style="color:#8cc6dc">${tr("stunned", "aturdido")}</span>` : "", st.weak ? `<span class="chip" style="color:#c3a8f0">${tr("weak", "débil")}</span>` : ""].join("");
   const foes = room.mons.map((m, i) => {
     const b = MB(m), it = intentOf(m), [lbl, f] = INTENTS[it];
-    const then = S.foresight ? `<span class="then"> · then ${INTENTS[intentOf(m, 1)][0].toLowerCase()}</span>` : "";
-    const line = m.st.stun ? `<span class="lbl">Next</span>stunned, does nothing` : `<span class="lbl">Next</span>${lbl}: ${f(monsterDamage(m, it), m)}${then}`;
+    const then = S.foresight ? `<span class="then"> · ${tr("then", "luego")} ${INTENTS[intentOf(m, 1)][0].toLowerCase()}</span>` : "";
+    const line = m.st.stun ? `<span class="lbl">${tr("Next", "Próx.")}</span>${tr("stunned, does nothing", "aturdido, no hace nada")}` : `<span class="lbl">${tr("Next", "Próx.")}</span>${lbl}: ${f(monsterDamage(m, it), m)}${then}`;
     const arm = (b.armor || 0) + (m.armor || 0);
-    const pas = [m.risen ? "risen" : "", arm ? `armour ${arm}` : "", b.dark ? "hungry for dark" : "", m.split ? "splits" : "", m.stolen ? `holds ${m.stolen} of your gold` : ""].filter(Boolean);
+    const pas = [m.risen ? tr("risen", "alzado") : "", arm ? `${tr("armour", "armadura")} ${arm}` : "", b.dark ? tr("hungry for dark", "ávido de oscuridad") : "", m.split ? tr("splits", "se divide") : "", m.stolen ? tr(`holds ${m.stolen} of your gold`, `tiene ${m.stolen} de tu oro`) : ""].filter(Boolean);
     return `<button class="foe ${i === room.target && room.mons.length > 1 ? "sel" : ""}" data-target="${i}">${glyph(b.g, b.col)}<span>
       <span class="nm"><b>${b.name}</b><span class="v">${Math.max(0, m.hp)}/${m.maxHp}</span></span>
       <span class="cells">${cells(m.hp, m.maxHp, 14)}</span>
@@ -1350,18 +1656,18 @@ function renderFight() {
   const tIt = intentOf(t);
   const heavyComing = alive().some(m => !m.st.stun && intentOf(m) === "heavy");
   let cmds = "";
-  if (S.st.stun) cmds = cmd("recover", "Shake it off", "you are stunned this turn", { hot: true });
+  if (S.st.stun) cmds = cmd("recover", tr("Shake it off", "Sacudirse"), tr("you are stunned this turn", "estás aturdido este turno"), { hot: true });
   else {
-    cmds += cmd("strike", `Strike${room.mons.length > 1 ? ` the ${MB(t).name}` : ""}`, `deal ${sd}${has("dice") ? " (roll)" : ""}${t.st.bleed ? ` +${t.st.bleed} bleed` : ""}`, { hot: !heavyComing && tIt !== "evade" });
-    cmds += cmd("guard", "Guard", has("glass") ? "the Glass Sword forbids it" : `block ${2 + defVal() * 3} per hit`, { hot: heavyComing, off: has("glass") });
+    cmds += cmd("strike", tr(`Strike${room.mons.length > 1 ? ` the ${MB(t).name}` : ""}`, `Golpear${room.mons.length > 1 ? ` ${al_(MB(t))}` : ""}`), tr(`deal ${sd}${has("dice") ? " (roll)" : ""}${t.st.bleed ? ` +${t.st.bleed} bleed` : ""}`, `inflige ${sd}${has("dice") ? " (tirada)" : ""}${t.st.bleed ? ` +${t.st.bleed} sangrado` : ""}`), { hot: !heavyComing && tIt !== "evade" });
+    cmds += cmd("guard", tr("Guard", "Cubrirse"), has("glass") ? tr("the Glass Sword forbids it", `${the_(RELICS.glass)} lo prohíbe`) : tr(`block ${2 + defVal() * 3} per hit`, `bloquea ${2 + defVal() * 3} por golpe`), { hot: heavyComing, off: has("glass") });
     cmds += cmd("skill", sk.name, sk.d(), { cls: "skill", off: (sk.once && S.skillUsed) || (HEROES[S.hero].skill === "brew" && S.items.length >= cap()) || (HEROES[S.hero].skill === "flare" && S.oil < 2 && !has("blood")) });
-    for (const id of [...new Set(S.items)]) if (id !== "smoke") cmds += cmd("item", `Use ${ITEMS[id].name.toLowerCase()}`, ITEMS[id].txt, { arg: id });
-    if (S.items.includes("smoke") && !boss) cmds += cmd("smoke", "Throw smoke", "escape free");
-    if (room.fresh && !boss) cmds += cmd("sneak", "Sneak past", `${sneakCost()} ${has("blood") ? "health" : "oil"}, no fight, no reward`);
-    if (!boss) cmds += cmd("flee", "Flee", "2 oil, take a parting hit");
+    for (const id of [...new Set(S.items)]) if (id !== "smoke") cmds += cmd("item", `${tr("Use", "Usar")} ${ITEMS[id].name.toLowerCase()}`, ITEMS[id].txt, { arg: id });
+    if (S.items.includes("smoke") && !boss) cmds += cmd("smoke", tr("Throw smoke", "Lanzar humo"), tr("escape free", "escapa gratis"));
+    if (room.fresh && !boss) cmds += cmd("sneak", tr("Sneak past", "Escabullirse"), tr(`${sneakCost()} ${has("blood") ? "health" : "oil"}, no fight, no reward`, `${sneakCost()} de ${has("blood") ? "vida" : "aceite"}, sin botín`));
+    if (!boss) cmds += cmd("flee", tr("Flee", "Huir"), tr("2 oil, take a parting hit", "2 de aceite y un golpe al huir"));
   }
   const traitNotes = [...new Set(room.mons.filter(m => m.trait).map(m => m.trait))].map(k => `${TRAITS[k].name}: ${TRAITS[k].txt}.`);
-  const pass = [...traitNotes, S.corrode ? `Block corroded by ${S.corrode}.` : "", S.st.weak ? "You are weakened: next strike halved." : "", S.riposte ? `Riposte ready: +${S.riposte}.` : "", S.mortify ? "Mortified: next strike tripled." : "", room.mons.length > 1 ? "Tap an enemy to target it." : ""].filter(Boolean);
+  const pass = [...traitNotes, S.corrode ? tr(`Block corroded by ${S.corrode}.`, `Bloqueo corroído en ${S.corrode}.`) : "", S.st.weak ? tr("You are weakened: next strike halved.", "Estás debilitado: tu próximo golpe hace la mitad.") : "", S.riposte ? tr(`Riposte ready: +${S.riposte}.`, `Réplica lista: +${S.riposte}.`) : "", S.mortify ? tr("Mortified: next strike tripled.", "Mortificado: tu próximo golpe se triplica.") : "", room.mons.length > 1 ? tr("Tap an enemy to target it.", "Toca a un enemigo para elegirlo.") : ""].filter(Boolean);
   $("stage").className = "stage";
   $("stage").innerHTML = `<div class="frame ${room.elite ? "elite" : ""} ${boss ? "boss" : ""}"><div class="foes">${foes}</div>${pass.length ? `<div class="passive">${pass.join(" ")}</div>` : ""}<div class="cmds">${cmds}</div></div>`;
 }
@@ -1371,34 +1677,34 @@ function renderRoom() {
   let g, col, name, body, acts = "";
   if (r.type === "trap") {
     [g, col, name] = ["^", "#e0493c", r.name];
-    body = `${r.txt} Push through and take <b>${Math.max(1, r.dmg - Math.floor(defVal() / 2))} damage</b>${r.poison ? " and poison" : ""}, and pick up the gold someone dropped. Or find a way round.`;
-    acts = cmd("endure", "Push through", "lose health, gain gold", { hot: true }) + cmd("around", "Go around", `2 ${has("blood") ? "health" : "oil"}`);
+    body = tr(`${r.txt} Push through and take <b>${Math.max(1, r.dmg - Math.floor(defVal() / 2))} damage</b>${r.poison ? " and poison" : ""}, and pick up the gold someone dropped. Or find a way round.`, `${r.txt} Atraviésala, recibe <b>${Math.max(1, r.dmg - Math.floor(defVal() / 2))} de daño</b>${r.poison ? " y veneno" : ""} y recoge el oro que alguien dejó caer. O busca un rodeo.`);
+    acts = cmd("endure", tr("Push through", "Atravesar"), tr("lose health, gain gold", "pierdes vida, ganas oro"), { hot: true }) + cmd("around", tr("Go around", "Rodear"), tr(`2 ${has("blood") ? "health" : "oil"}`, `2 de ${has("blood") ? "vida" : "aceite"}`));
   } else if (r.type === "chest") {
-    [g, col, name, body] = ["$", "#ffad42", "Chest", "Old iron, no lock. It looks like an ordinary chest."];
-    acts = cmd("open", "Open it", "take what's inside", { hot: true });
+    [g, col, name, body] = ["$", "#ffad42", tr("Chest", "Cofre"), tr("Old iron, no lock. It looks like an ordinary chest.", "Hierro viejo, sin cerradura. Parece un cofre cualquiera.")];
+    acts = cmd("open", tr("Open it", "Abrirlo"), tr("take what's inside", "toma lo que hay dentro"), { hot: true });
   } else if (r.type === "locked") {
-    [g, col, name, body] = ["≡", "#ffad42", "Sealed Reliquary", S.keys ? "Your iron key turns in the lock. Gold, an item and a relic wait inside." : "The door is iron and the lock is old. Somewhere above, there was a key."];
-    acts = cmd("open", "Use the key", "gold, an item, a relic", { hot: true, off: !S.keys }) + cmd("leave", "Move on", "back to the map");
+    [g, col, name, body] = ["≡", "#ffad42", tr("Sealed Reliquary", "Relicario sellado"), S.keys ? tr("Your iron key turns in the lock. Gold, an item and a relic wait inside.", "Tu llave de hierro gira en la cerradura. Dentro esperan oro, un objeto y una reliquia.") : tr("The door is iron and the lock is old. Somewhere above, there was a key.", "La puerta es de hierro y la cerradura, vieja. En algún lugar más arriba había una llave.")];
+    acts = cmd("open", tr("Use the key", "Usar la llave"), tr("gold, an item, a relic", "oro, un objeto, una reliquia"), { hot: true, off: !S.keys }) + cmd("leave", tr("Move on", "Seguir"), tr("back to the map", "volver al mapa"));
   } else if (r.type === "vault") {
-    [g, col, name, body] = ["%", "#ffad42", "Flooded Vault", "Coins under black water, and something older beneath them."];
-    acts = cmd("open", "Wade in", "gold and a relic", { hot: true });
+    [g, col, name, body] = ["%", "#ffad42", tr("Flooded Vault", "Bóveda anegada"), tr("Coins under black water, and something older beneath them.", "Monedas bajo el agua negra, y algo más antiguo debajo de ellas.")];
+    acts = cmd("open", tr("Wade in", "Meterse al agua"), tr("gold and a relic", "oro y una reliquia"), { hot: true });
   } else if (r.type === "fire") {
-    [g, col, name, body] = ["¤", "#ff8a3d", "Campfire", "The embers are still warm. Either choice cures poison."];
-    acts = cmd("rest", "Rest", `heal up to ${S.asc >= 4 ? 7 : 10}`, { hot: S.hp < S.maxHp * 0.6 }) + cmd("refill", "Refuel", "up to 5 oil", { hot: S.oil < S.maxOil * 0.5 });
+    [g, col, name, body] = ["¤", "#ff8a3d", tr("Campfire", "Fogata"), tr("The embers are still warm. Either choice cures poison.", "Las brasas siguen tibias. Cualquiera de las dos opciones cura el veneno.")];
+    acts = cmd("rest", tr("Rest", "Descansar"), tr(`heal up to ${S.asc >= 4 ? 7 : 10}`, `cura hasta ${S.asc >= 4 ? 7 : 10}`), { hot: S.hp < S.maxHp * 0.6 }) + cmd("refill", tr("Refuel", "Recargar"), tr("up to 5 oil", "hasta 5 de aceite"), { hot: S.oil < S.maxOil * 0.5 });
   } else if (r.type === "shrine") {
-    [g, col, name, body] = ["_", "#8cc6dc", "Shrine", "Three offerings are carved into the stone. Choose one."];
-    acts = cmd("might", "Blood", "+1 attack, −3 max hp") + cmd("ward", "Light", "+1 block, −3 max oil") + cmd("vigor", "Prayer", "+4 max hp");
+    [g, col, name, body] = ["_", "#8cc6dc", tr("Shrine", "Santuario"), tr("Three offerings are carved into the stone. Choose one.", "Hay tres ofrendas talladas en la piedra. Elige una.")];
+    acts = cmd("might", tr("Blood", "Sangre"), tr("+1 attack, −3 max hp", "+1 ataque, −3 vida máx.")) + cmd("ward", tr("Light", "Luz"), tr("+1 block, −3 max oil", "+1 bloqueo, −3 aceite máx.")) + cmd("vigor", tr("Prayer", "Plegaria"), tr("+4 max hp", "+4 vida máx."));
   } else if (r.type === "shop") {
-    [g, col, name, body] = ["P", "#d9b44a", "Peddler", `You have <b class="gold">${S.gold} gold</b>.${cap() ? "" : " The Penitent carries no items."}`];
+    [g, col, name, body] = ["P", "#d9b44a", tr("Peddler", "Buhonero"), tr(`You have <b class="gold">${S.gold} gold</b>.${cap() ? "" : " The Penitent carries no items."}`, `Tienes <b class="gold">${S.gold} de oro</b>.${cap() ? "" : " El Penitente no lleva objetos."}`)];
     acts = r.stock.map((s, i) => {
-      const label = s.kind === "item" ? ITEMS[s.id].name : s.kind === "oil" ? "Flask of oil" : s.kind === "cure" ? "Cure poison" : RELICS[s.id].name;
-      const d = s.kind === "item" ? ITEMS[s.id].txt : s.kind === "oil" ? "+5 oil" : s.kind === "cure" ? "clear all poison" : RELICS[s.id].txt;
-      return cmd("buy", `${label} <span class="gold">${s.price}g</span>`, s.sold ? "sold" : d, { arg: i, off: s.sold || S.gold < s.price || (s.kind === "item" && !cap()) });
-    }).join("") + cmd("leave", "Move on", "back to the map");
+      const label = s.kind === "item" ? ITEMS[s.id].name : s.kind === "oil" ? tr("Flask of oil", "Frasco de aceite") : s.kind === "cure" ? tr("Cure poison", "Curar veneno") : RELICS[s.id].name;
+      const d = s.kind === "item" ? ITEMS[s.id].txt : s.kind === "oil" ? tr("+5 oil", "+5 de aceite") : s.kind === "cure" ? tr("clear all poison", "elimina todo el veneno") : RELICS[s.id].txt;
+      return cmd("buy", `${label} <span class="gold">${tr(`${s.price}g`, `${s.price} oro`)}</span>`, s.sold ? tr("sold", "vendido") : d, { arg: i, off: s.sold || S.gold < s.price || (s.kind === "item" && !cap()) });
+    }).join("") + cmd("leave", tr("Move on", "Seguir"), tr("back to the map", "volver al mapa"));
   } else if (r.type === "event") {
     const ev = EVENTS[r.ev];
     [g, col, name, body] = ["?", "#c3a8f0", ev.name, ev.txt];
-    acts = ev.opts.map(o => cmd(o.id, o.n, o.d, { off: o.need && !o.need() })).join("") + cmd("leave", "Walk away", "nothing happens");
+    acts = ev.opts.map(o => cmd(o.id, o.n, o.d, { off: o.need && !o.need() })).join("") + cmd("leave", tr("Walk away", "Alejarse"), tr("nothing happens", "no pasa nada"));
   }
   $("stage").className = "stage center";
   $("stage").innerHTML = `<div class="frame"><div class="fhead">${glyph(g, col)}<div><h2>${name}</h2></div></div><p class="fbody">${body}</p><div class="cmds">${acts}</div></div>`;
@@ -1408,24 +1714,24 @@ function render() {
   if (!S) return;
   keyN = 0;
   const b = BIOMES[areaOf(Math.max(1, S.row))];
-  $("where").innerHTML = S.row ? `floor <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.wild ? " · wild" : ""}${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `${S.dname || "the stairs"}${S.daily ? " · daily" : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
+  $("where").innerHTML = S.row ? `${tr("floor", "piso")} <b>${S.row}</b>/15 · <span style="color:${b.col}">${b.name}</span>${S.wild ? tr(" · wild", " · salvaje") : ""}${S.daily ? tr(" · daily", " · diario") : ""}${S.asc ? ` · asc ${S.asc}` : ""}` : `${S.dname || tr("the stairs", "las escaleras")}${S.daily ? tr(" · daily", " · diario") : ""}${S.asc ? ` · asc ${S.asc}` : ""}`;
   $("hpCells").innerHTML = cells(S.hp, S.maxHp);
   $("hpTxt").textContent = `${Math.max(0, S.hp)}/${S.maxHp}`;
   $("oilCells").innerHTML = cells(S.oil, S.maxOil);
   $("oilTxt").textContent = `${S.oil}/${S.maxOil}`;
-  const st = [S.poison ? `<span class="chip" style="color:#9fd35f">poison ${S.poison}</span>` : "", S.st.burn ? `<span class="chip" style="color:#ef6b3a">burn ${S.st.burn}</span>` : "", S.st.stun ? `<span class="chip" style="color:#8cc6dc">stunned</span>` : "", S.st.weak ? `<span class="chip" style="color:#c3a8f0">weak</span>` : ""].join("");
-  $("line2").innerHTML = `<span>atk <b>${atkVal()}</b></span><span>block <b>${defVal()}</b></span><span>gold <b class="gold">${S.gold}</b></span><span style="color:${HEROES[S.hero].col}">@ ${HEROES[S.hero].name}</span>${st}`;
+  const st = [S.poison ? `<span class="chip" style="color:#9fd35f">${tr("poison", "veneno")} ${S.poison}</span>` : "", S.st.burn ? `<span class="chip" style="color:#ef6b3a">${tr("burn", "quema")} ${S.st.burn}</span>` : "", S.st.stun ? `<span class="chip" style="color:#8cc6dc">${tr("stunned", "aturdido")}</span>` : "", S.st.weak ? `<span class="chip" style="color:#c3a8f0">${tr("weak", "débil")}</span>` : ""].join("");
+  $("line2").innerHTML = `<span>${tr("atk", "atq")} <b>${atkVal()}</b></span><span>${tr("block", "bloq")} <b>${defVal()}</b></span><span>${tr("gold", "oro")} <b class="gold">${S.gold}</b></span><span style="color:${HEROES[S.hero].col}">@ ${HEROES[S.hero].name}</span>${st}`;
   document.documentElement.style.setProperty("--light", `${38 + (has("blood") ? 1 : S.oil / S.maxOil) * 48}%`);
   if (S.phase === "map" || S.phase === "relic" || S.phase === "over") renderMap();
   else if (S.room && S.room.type === "fight") renderFight();
   else if (S.room) renderRoom();
   $("log").innerHTML = S.msgs.map(m => `<div>${m}</div>`).join("");
   const items = Array.from({ length: cap() }, (_, i) => {
-    const id = S.items[i]; if (!id) return `<span class="empty">· empty</span>`;
+    const id = S.items[i]; if (!id) return `<span class="empty">· ${tr("empty", "vacío")}</span>`;
     return `<button data-tip="item:${id}"><span class="pg" style="color:${ITEMS[id].col}">${ITEMS[id].g}</span>${ITEMS[id].name}</button>`;
   }).join("");
   const relics = S.relics.map(r => `<button data-tip="relic:${r}"><span class="pg" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span>${RELICS[r].name}</button>`).join("");
-  $("pack").innerHTML = `${cap() ? `<span class="k">Pack</span>${items}` : ""}${relics ? `<span class="k">Relics</span>${relics}` : ""}<span class="k">Skill</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>${S.keys ? `<span class="k">Key</span><span class="gold">iron key${S.keys > 1 ? ` ×${S.keys}` : ""}</span>` : ""}`;
+  $("pack").innerHTML = `${cap() ? `<span class="k">${tr("Pack", "Morral")}</span>${items}` : ""}${relics ? `<span class="k">${tr("Relics", "Reliquias")}</span>${relics}` : ""}<span class="k">${tr("Skill", "Habilidad")}</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>${S.keys ? `<span class="k">${tr("Key", "Llave")}</span><span class="gold">${tr("iron key", "llave de hierro")}${S.keys > 1 ? ` ×${S.keys}` : ""}</span>` : ""}`;
   if (S.phase === "relic") screen = "relic";
   renderOverlay();
   flushFx();
@@ -1463,25 +1769,26 @@ function titleHTML() {
 #.........#      #...<span class="st">&gt;</span>.#
 ###########      #######</pre>
     <h1>Lantern Deep</h1>
-    <p>Fifteen floors through three places that should stay buried. Chart a path, read every monster's next move, and keep the lantern lit. Something different waits at the bottom each time.</p>
+    <p>${tr("Fifteen floors through three places that should stay buried. Chart a path, read every monster's next move, and keep the lantern lit. Something different waits at the bottom each time.", "Quince pisos a través de tres lugares que deberían seguir enterrados. Traza un camino, lee el próximo movimiento de cada monstruo y mantén el farol encendido. Al fondo te espera algo distinto cada vez.")}</p>
     <ul class="rules">
-      <li><span>!</span><span>Every floor burns <b>oil</b>. Run dry and the dark bites your health instead.</span></li>
-      <li><span>?</span><span>Monsters show their next move. <b>Guard</b> before a heavy blow, strike while they wind up.</span></li>
-      <li><span>=</span><span>Runs earn <b>embers</b>. Spend them on new heroes, relics, rooms and perks.</span></li>
+      <li><span>!</span><span>${tr("Every floor burns <b>oil</b>. Run dry and the dark bites your health instead.", "Cada piso consume <b>aceite</b>. Si se agota, la oscuridad muerde tu vida.")}</span></li>
+      <li><span>?</span><span>${tr("Monsters show their next move. <b>Guard</b> before a heavy blow, strike while they wind up.", "Los monstruos muestran su próximo movimiento. <b>Cúbrete</b> antes de un golpe fuerte y golpea mientras toman impulso.")}</span></li>
+      <li><span>=</span><span>${tr("Runs earn <b>embers</b>. Spend them on new heroes, relics, rooms and perks.", "Las partidas dan <b>brasas</b>. Gástalas en héroes, reliquias, salas y ventajas nuevas.")}</span></li>
     </ul>
     <div class="cmds">
-      ${saved ? ui("t-resume", `Resume`, `${HEROES[saved.hero].name}, floor ${saved.row || 1}${saved.daily ? ", daily" : ""}`, { hot: true }) : ""}
-      ${ui("t-new", "New descent", "choose a hero", { hot: !saved })}
-      ${ui("t-daily", `Daily descent · ${d}`, done ? `done: ${done.score} pts. Replay for practice` : `${dh.name}, same dungeon for everyone`)}
-      ${ui("t-wild", "Wild descent", wildOpen() ? `traits everywhere, two omens, a sealed reliquary${meta.wildBest ? ` · best ${meta.wildBest}` : ""}` : "opens after your first win", { off: !wildOpen() })}
-      ${ui("t-seed", "Play a seed", "replay a friend's dungeon")}
-      ${ui("t-unlocks", "Unlocks", `<span class="gold">${meta.embers} embers</span>`)}
-      ${ui("t-codex", "Codex", "bestiary, relics, past runs")}
-      ${ui("t-backup", "Save backup", "export or import progress")}
-      ${ui("t-sound", `Sound: ${meta.sound ? "on" : "off"}`, "")}
-      ${ui("t-haptics", `Vibration: ${meta.haptics ? "on" : "off"}`, "Android only")}
+      ${saved ? ui("t-resume", tr(`Resume`, `Continuar`), tr(`${HEROES[saved.hero].name}, floor ${saved.row || 1}${saved.daily ? ", daily" : ""}`, `${HEROES[saved.hero].name}, piso ${saved.row || 1}${saved.daily ? ", diario" : ""}`), { hot: true }) : ""}
+      ${ui("t-new", tr("New descent", "Nuevo descenso"), tr("choose a hero", "elige un héroe"), { hot: !saved })}
+      ${ui("t-daily", tr(`Daily descent · ${d}`, `Descenso diario · <span style="white-space:nowrap">${d}</span>`), done ? tr(`done: ${done.score} pts. Replay for practice`, `hecho: ${done.score} pts. Repítelo para practicar`) : tr(`${dh.name}, same dungeon for everyone`, `${dh.name}, la misma mazmorra para todos`))}
+      ${ui("t-wild", tr("Wild descent", "Descenso salvaje"), wildOpen() ? tr(`traits everywhere, two omens, a sealed reliquary${meta.wildBest ? ` · best ${meta.wildBest}` : ""}`, `rasgos por todas partes, dos presagios, un relicario sellado${meta.wildBest ? ` · récord ${meta.wildBest}` : ""}`) : tr("opens after your first win", "se abre tras tu primera victoria"), { off: !wildOpen() })}
+      ${ui("t-seed", tr("Play a seed", "Jugar una semilla"), tr("replay a friend's dungeon", "repite la mazmorra de un amigo"))}
+      ${ui("t-unlocks", tr("Unlocks", "Desbloqueos"), `<span class="gold">${meta.embers} ${tr("embers", "brasas")}</span>`)}
+      ${ui("t-codex", tr("Codex", "Códice"), tr("bestiary, relics, past runs", "bestiario, reliquias, partidas"))}
+      ${ui("t-backup", tr("Save backup", "Copia de seguridad"), tr("export or import progress", "exporta o importa tu progreso"))}
+      ${ui("t-sound", tr(`Sound: ${meta.sound ? "on" : "off"}`, `Sonido: ${meta.sound ? "sí" : "no"}`), "")}
+      ${ui("t-haptics", tr(`Vibration: ${meta.haptics ? "on" : "off"}`, `Vibración: ${meta.haptics ? "sí" : "no"}`), tr("Android only", "solo Android"))}
+      ${ui("t-lang", tr("Language: English", "Idioma: Español"), tr("switch to Spanish", "cambiar a inglés"))}
     </div>
-    <p>Deepest floor <b>${meta.bestRow}</b> · best score <b>${meta.bestScore}</b> · ${meta.wins} of ${meta.runs} runs won${meta.ascMax ? ` · ascension ${meta.ascMax} open` : ""}</p>`;
+    <p>${tr(`Deepest floor <b>${meta.bestRow}</b> · best score <b>${meta.bestScore}</b> · ${meta.wins} of ${meta.runs} runs won${meta.ascMax ? ` · ascension ${meta.ascMax} open` : ""}`, `Piso más hondo <b>${meta.bestRow}</b> · mejor puntaje <b>${meta.bestScore}</b> · ${meta.wins} de ${meta.runs} partidas ganadas${meta.ascMax ? ` · Ascensión ${meta.ascMax} abierta` : ""}`)}</p>`;
 }
 // ---------- Save backup ----------
 const BK_PREFIX = "lantern-deep.";
@@ -1496,126 +1803,127 @@ function makeBackup() {
 }
 async function exportSave() {
   bkOut = makeBackup(); bkMsg = "";
-  try { if (navigator.share) { await navigator.share({ title: "Lantern Deep save", text: bkOut }); bkMsg = "Shared. Keep it somewhere safe."; return renderOverlay(); } } catch (e) {}
-  try { await navigator.clipboard.writeText(bkOut); bkMsg = "Copied. Paste it somewhere safe, like a note or an email to yourself."; } catch (e) { bkMsg = "Select the code below and copy it."; }
+  try { if (navigator.share) { await navigator.share({ title: tr("Lantern Deep save", "Partida de Lantern Deep"), text: bkOut }); bkMsg = tr("Shared. Keep it somewhere safe.", "Compartido. Guárdalo en un lugar seguro."); return renderOverlay(); } } catch (e) {}
+  try { await navigator.clipboard.writeText(bkOut); bkMsg = tr("Copied. Paste it somewhere safe, like a note or an email to yourself.", "Copiado. Pégalo en un lugar seguro, como una nota o un correo para ti."); } catch (e) { bkMsg = tr("Select the code below and copy it.", "Selecciona el código de abajo y cópialo."); }
   renderOverlay();
 }
 function importSave() {
   const raw = ($("bkIn") && $("bkIn").value || "").trim();
-  if (!raw) { bkMsg = "Paste a backup code first."; return renderOverlay(); }
+  if (!raw) { bkMsg = tr("Paste a backup code first.", "Primero pega un código de copia."); return renderOverlay(); }
   let o; try { o = JSON.parse(b64d(raw)); } catch (e) { o = null; }
-  if (!o || o.game !== "lantern-deep" || !o.data || typeof o.data !== "object") { bkMsg = "That isn't a Lantern Deep backup code."; return renderOverlay(); }
+  if (!o || o.game !== "lantern-deep" || !o.data || typeof o.data !== "object") { bkMsg = tr("That isn't a Lantern Deep backup code.", "Ese no es un código de copia de Lantern Deep."); return renderOverlay(); }
   const m = (() => { try { return JSON.parse(o.data[META] || "null"); } catch (e) { return null; } })();
-  const sum = m ? `${m.embers || 0} embers, ${m.runs || 0} runs, deepest floor ${m.bestRow || 0}` : "no progress";
-  if (!confirm(`Replace your progress here with this backup from ${String(o.at || "").slice(0, 10) || "an unknown date"} (${sum})?`)) return;
+  const sum = m ? tr(`${m.embers || 0} embers, ${m.runs || 0} runs, deepest floor ${m.bestRow || 0}`, `${m.embers || 0} brasas, ${m.runs || 0} partidas, piso más hondo ${m.bestRow || 0}`) : tr("no progress", "sin progreso");
+  if (!confirm(tr(`Replace your progress here with this backup from ${String(o.at || "").slice(0, 10) || "an unknown date"} (${sum})?`, `¿Reemplazar tu progreso aquí con esta copia del ${String(o.at || "").slice(0, 10) || "día desconocido"} (${sum})?`))) return;
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(BK_PREFIX)) localStorage.removeItem(k); }
     for (const [k, v] of Object.entries(o.data)) if (k.startsWith(BK_PREFIX) && typeof v === "string") localStorage.setItem(k, v);
-  } catch (e) { bkMsg = "Couldn't write the save. Is storage blocked?"; return renderOverlay(); }
+  } catch (e) { bkMsg = tr("Couldn't write the save. Is storage blocked?", "No se pudo guardar la copia. ¿El almacenamiento está bloqueado?"); return renderOverlay(); }
   location.reload();
 }
 function backupHTML() {
-  return `<div class="sec">Save backup <span><button data-go="title">← back</button></span></div>
-    <h2>Keep your progress safe</h2>
-    <p>Your embers, unlocks and current run live only in this browser. Clearing site data loses them, and iPhones clear them after about a week unless the game is on your home screen. Export a code now and then, and import it to restore, or to move to another device.</p>
-    <div class="cmds">${cmd("t-export", "Export save", "share or copy a code")}</div>
+  return `<div class="sec">${tr("Save backup", "Copia de seguridad")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div>
+    <h2>${tr("Keep your progress safe", "Protege tu progreso")}</h2>
+    <p>${tr("Your embers, unlocks and current run live only in this browser. Clearing site data loses them, and iPhones clear them after about a week unless the game is on your home screen. Export a code now and then, and import it to restore, or to move to another device.", "Tus brasas, desbloqueos y la partida en curso solo existen en este navegador. Si borras los datos del sitio, se pierden, y el iPhone los borra tras más o menos una semana si el juego no está en tu pantalla de inicio. Exporta un código de vez en cuando e impórtalo para restaurar, o para pasar a otro dispositivo.")}</p>
+    <div class="cmds">${cmd("t-export", tr("Export save", "Exportar partida"), tr("share or copy a code", "comparte o copia un código"))}</div>
     ${bkMsg ? `<p class="info">${bkMsg}</p>` : ""}
-    ${bkOut ? `<textarea class="bk" readonly onfocus="this.select()" aria-label="Backup code">${bkOut}</textarea>` : ""}
-    <div class="sec">Import</div>
-    <textarea class="bk" id="bkIn" placeholder="Paste a backup code here" aria-label="Paste a backup code"></textarea>
-    <div class="cmds">${cmd("t-import", "Import save", "replaces progress here")}</div>`;
+    ${bkOut ? `<textarea class="bk" readonly onfocus="this.select()" aria-label="${tr("Backup code", "Código de copia")}">${bkOut}</textarea>` : ""}
+    <div class="sec">${tr("Import", "Importar")}</div>
+    <textarea class="bk" id="bkIn" placeholder="${tr("Paste a backup code here", "Pega aquí un código de copia")}" aria-label="${tr("Paste a backup code", "Pega un código de copia")}"></textarea>
+    <div class="cmds">${cmd("t-import", tr("Import save", "Importar partida"), tr("replaces progress here", "reemplaza el progreso de aquí"))}</div>`;
 }
 let pendingSeed = null, pendingWild = false, seedMsg = "";
 const wildOpen = () => !!(meta.wildOpen || meta.wins > 0);
 function seedHTML() {
-  return `<div class="sec">Play a seed <span><button data-go="title">← back</button></span></div>
-    <h2>Same dungeon, your hero</h2>
-    <p>Every run shows its seed at the end. Enter one to get the same map, rooms, monsters and boss. Ascension and your unlocks still apply.</p>
-    <input class="bk seedin" id="seedIn" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 1F3K9QZ" aria-label="Seed code">
+  return `<div class="sec">${tr("Play a seed", "Jugar una semilla")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div>
+    <h2>${tr("Same dungeon, your hero", "Misma mazmorra, tu héroe")}</h2>
+    <p>${tr("Every run shows its seed at the end. Enter one to get the same map, rooms, monsters and boss. Ascension and your unlocks still apply.", "Cada partida muestra su semilla al final. Escribe una para tener el mismo mapa, salas, monstruos y jefe. La Ascensión y tus desbloqueos siguen aplicando.")}</p>
+    <input class="bk seedin" id="seedIn" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${tr("e.g. 1F3K9QZ", "p. ej. 1F3K9QZ")}" aria-label="${tr("Seed code", "Código de semilla")}">
     ${seedMsg ? `<p class="info">${seedMsg}</p>` : ""}
-    <div class="cmds">${cmd("t-seedgo", "Choose a hero", "for this seed", { hot: true })}</div>`;
+    <div class="cmds">${cmd("t-seedgo", tr("Choose a hero", "Elegir un héroe"), tr("for this seed", "para esta semilla"), { hot: true })}</div>`;
 }
 function heroesHTML() {
   const list = Object.keys(HEROES).map(k => {
     const h = HEROES[k], ok = heroOk(k), n = K(), u = UNLOCKS.find(x => x.id === h.unlock);
-    return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}><span class="g" style="color:${h.col}">@</span><span><b>${n}. ${h.name}</b><div class="d">${h.txt} Skill: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} embers`}</span></button>`;
+    return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}><span class="g" style="color:${h.col}">@</span><span><b>${n}. ${h.name}</b><div class="d">${h.txt} ${tr("Skill", "Habilidad")}: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">${tr(`hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}`, `vida ${h.hp} · atq ${h.atk} · bloq ${h.def} · aceite ${h.oil}`)}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} ${tr("embers", "brasas")}`}</span></button>`;
   }).join("");
-  const asc = meta.ascMax && !pendingWild ? `<div class="sec">Ascension <span>harder runs, more embers</span></div>
-    <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="Lower ascension">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="Raise ascension">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? `+${pendingAsc * 10}% score and embers` : "normal"}</span></div>
+  const asc = meta.ascMax && !pendingWild ? `<div class="sec">${tr("Ascension", "Ascensión")} <span>${tr("harder runs, more embers", "partidas más duras, más brasas")}</span></div>
+    <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="${tr("Lower ascension", "Bajar Ascensión")}">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="${tr("Raise ascension", "Subir Ascensión")}">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? tr(`+${pendingAsc * 10}% score and embers`, `+${pendingAsc * 10}% de puntaje y brasas`) : "normal"}</span></div>
     ${pendingAsc ? `<ol class="asc">${ASC.slice(1, pendingAsc + 1).map(a => `<li>${a}</li>`).join("")}</ol>` : ""}` : "";
-  const wildNote = pendingWild ? `<p class="wildnote">Wild Deep: every monster may carry a trait, two omens bend the dungeon, and a sealed reliquary waits for whoever finds its key. Scores ×1.3, embers ×1.25.</p>` : "";
-  return `<div class="sec">${pendingSeed != null ? `Seed ${seedCode(pendingSeed, pendingWild)}` : pendingWild ? "Wild descent" : "New descent"} <span><button data-go="title">← back</button></span></div><h2>Who goes down?</h2>${wildNote}${asc}<div>${list}</div>`;
+  const wildNote = pendingWild ? `<p class="wildnote">${tr("Wild Deep: every monster may carry a trait, two omens bend the dungeon, and a sealed reliquary waits for whoever finds its key. Scores ×1.3, embers ×1.25.", "Abismo Salvaje: cualquier monstruo puede llevar un rasgo, dos presagios tuercen la mazmorra y un relicario sellado espera a quien encuentre su llave. Puntaje ×1.3, brasas ×1.25.")}</p>` : "";
+  return `<div class="sec">${pendingSeed != null ? `${tr("Seed", "Semilla")} ${seedCode(pendingSeed, pendingWild)}` : pendingWild ? tr("Wild descent", "Descenso salvaje") : tr("New descent", "Nuevo descenso")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div><h2>${tr("Who goes down?", "¿Quién baja?")}</h2>${wildNote}${asc}<div>${list}</div>`;
 }
 function unlocksHTML() {
   const cats = ["Heroes", "Relics", "Rooms", "Perks"];
-  return `<div class="sec">Unlocks <span><button data-go="title">← back</button></span></div>
-    <h2>Spend your embers</h2><p>You have <b class="gold">${meta.embers} embers</b>. Every run earns more: one per floor reached, half per kill, twenty for a win, plus bounties and feats.</p>
-    ${cats.map(c => `<div class="sec">${c}</div><div>${UNLOCKS.filter(u => u.cat === c).map(u => {
+  const catName = { Heroes: tr("Heroes", "Héroes"), Relics: tr("Relics", "Reliquias"), Rooms: tr("Rooms", "Salas"), Perks: tr("Perks", "Ventajas") };
+  return `<div class="sec">${tr("Unlocks", "Desbloqueos")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div>
+    <h2>${tr("Spend your embers", "Gasta tus brasas")}</h2><p>${tr(`You have <b class="gold">${meta.embers} embers</b>. Every run earns more: one per floor reached, half per kill, twenty for a win, plus bounties and feats.`, `Tienes <b class="gold">${meta.embers} brasas</b>. Cada partida da más: una por piso alcanzado, media por monstruo abatido, veinte por una victoria, más encargos y hazañas.`)}</p>
+    ${cats.map(c => `<div class="sec">${catName[c]}</div><div>${UNLOCKS.filter(u => u.cat === c).map(u => {
       const own = owned(u.id), reqOk = !u.req || owned(u.req), can = !own && reqOk && meta.embers >= u.cost;
-      const right = own ? `<span class="r own">owned</span>` : !reqOk ? `<span class="r no">needs ${UNLOCKS.find(x => x.id === u.req).name}</span>` : `<span class="r">${u.cost}</span>`;
+      const right = own ? `<span class="r own">${tr("owned", "tuyo")}</span>` : !reqOk ? `<span class="r no">${tr("needs", "requiere")} ${UNLOCKS.find(x => x.id === u.req).name}</span>` : `<span class="r">${u.cost}</span>`;
       return `<button class="pick" data-buy="${u.id}" ${can ? "" : "disabled"} style="${own ? "opacity:1" : ""}"><span class="g" style="color:${own ? "var(--moss)" : "var(--flame)"}">${own ? "✓" : "="}</span><span><b>${u.name}</b><div class="d">${u.txt}</div></span>${right}</button>`;
     }).join("")}</div>`).join("")}
-    <div class="sec">Offerings <span>can be bought again</span></div><div>${OFFERINGS.map(o => {
+    <div class="sec">${tr("Offerings", "Ofrendas")} <span>${tr("can be bought again", "se pueden volver a comprar")}</span></div><div>${OFFERINGS.map(o => {
       const lv = offLv(o.id), maxed = lv >= o.max, c = o.cost(lv), can = !maxed && meta.embers >= c;
-      return `<button class="pick" data-offer="${o.id}" ${can ? "" : "disabled"} style="${maxed ? "opacity:1" : ""}"><span class="g" style="color:${maxed ? "var(--moss)" : "var(--flame)"}">${maxed ? "✓" : "+"}</span><span><b>${o.name} <span style="color:var(--dim);font-weight:400">${lv}/${o.max}</span></b><div class="d">${o.txt} Not in the daily.</div></span>${maxed ? `<span class="r own">maxed</span>` : `<span class="r">${c}</span>`}</button>`;
+      return `<button class="pick" data-offer="${o.id}" ${can ? "" : "disabled"} style="${maxed ? "opacity:1" : ""}"><span class="g" style="color:${maxed ? "var(--moss)" : "var(--flame)"}">${maxed ? "✓" : "+"}</span><span><b>${o.name} <span style="color:var(--dim);font-weight:400">${lv}/${o.max}</span></b><div class="d">${o.txt} ${tr("Not in the daily.", "No aplica en el diario.")}</div></span>${maxed ? `<span class="r own">${tr("maxed", "al máximo")}</span>` : `<span class="r">${c}</span>`}</button>`;
     }).join("")}</div>`;
 }
 function codexHTML() {
-  const tabs = [["beasts", "Bestiary"], ["relics", "Relics"], ["feats", "Feats"], ["runs", "Past runs"]];
+  const tabs = [["beasts", tr("Bestiary", "Bestiario")], ["relics", tr("Relics", "Reliquias")], ["feats", tr("Feats", "Hazañas")], ["runs", tr("Past runs", "Partidas")]];
   let body = "";
   if (codexTab === "beasts") {
-    const groups = [["The Crypt", m => m.tier === 1 && !m.elite && !m.boss], ["Drowned Caves", m => m.tier === 2 && !m.area && !m.elite && !m.boss], ["The Ossuary", m => m.area === 3 && !m.elite], ["Fungal Deep", m => m.tier === 3 && !m.elite && !m.boss], ["Elites", m => m.elite && !m.area], ["Bosses", m => m.boss]];
+    const groups = [[tr("The Crypt", "La Cripta"), m => m.tier === 1 && !m.elite && !m.boss], [tr("Drowned Caves", "Cuevas Anegadas"), m => m.tier === 2 && !m.area && !m.elite && !m.boss], [tr("The Ossuary", "El Osario"), m => m.area === 3 && !m.elite], [tr("Fungal Deep", "Hondura Fúngica"), m => m.tier === 3 && !m.elite && !m.boss], [tr("Elites", "Élites"), m => m.elite && !m.area], [tr("Bosses", "Jefes"), m => m.boss]];
     const total = Object.keys(MONSTERS).length, seen = Object.keys(MONSTERS).filter(k => meta.kills[k]).length;
-    body = `<p>${seen} of ${total} creatures recorded.</p>` + groups.map(([n, f]) => `<div class="sec">${n}</div><div class="codex">${Object.entries(MONSTERS).filter(([, m]) => f(m)).map(([k, m]) => meta.kills[k]
-      ? `<div>${glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} slain · ${m.txt}</small></span></div>`
-      : `<div class="unseen"><span class="g">?</span><span>unknown<small>not yet slain</small></span></div>`).join("")}</div>`).join("");
+    body = `<p>${tr(`${seen} of ${total} creatures recorded.`, `${seen} de ${total} criaturas registradas.`)}</p>` + groups.map(([n, f]) => `<div class="sec">${n}</div><div class="codex">${Object.entries(MONSTERS).filter(([, m]) => f(m)).map(([k, m]) => meta.kills[k]
+      ? `<div>${glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} ${tr("slain", meta.kills[k] === 1 ? "abatido" : "abatidos")} · ${m.txt}</small></span></div>`
+      : `<div class="unseen"><span class="g">?</span><span>${tr("unknown", "desconocido")}<small>${tr("not yet slain", "aún sin abatir")}</small></span></div>`).join("")}</div>`).join("");
   } else if (codexTab === "relics") {
     const total = Object.keys(RELICS).length, seen = Object.keys(meta.relicsSeen).length;
-    body = `<p>${seen} of ${total} relics found.</p><div class="codex">${Object.entries(RELICS).map(([k, r]) => meta.relicsSeen[k]
+    body = `<p>${tr(`${seen} of ${total} relics found.`, `${seen} de ${total} reliquias encontradas.`)}</p><div class="codex">${Object.entries(RELICS).map(([k, r]) => meta.relicsSeen[k]
       ? `<div><span class="g" style="color:${r.style ? "#c3a8f0" : "#ffad42"}">=</span><span>${r.name}<small>${r.txt}</small></span></div>`
-      : `<div class="unseen"><span class="g">=</span><span>unknown<small>${r.pack && !owned(r.pack) ? "locked" : "not yet found"}</small></span></div>`).join("")}</div>`;
+      : `<div class="unseen"><span class="g">=</span><span>${tr("unknown", "desconocida")}<small>${r.pack && !owned(r.pack) ? tr("locked", "bloqueada") : tr("not yet found", "aún sin encontrar")}</small></span></div>`).join("")}</div>`;
   } else if (codexTab === "feats") {
     const got = FEATS.filter(f => (meta.feats || {})[f.id]).length;
-    body = `<p>${got} of ${FEATS.length} feats. ${meta.bounties || 0} bounties completed.</p><div class="codex">${FEATS.map(f => (meta.feats || {})[f.id]
+    body = `<p>${tr(`${got} of ${FEATS.length} feats. ${meta.bounties || 0} bounties completed.`, `${got} de ${FEATS.length} hazañas. ${meta.bounties || 0} encargos completados.`)}</p><div class="codex">${FEATS.map(f => (meta.feats || {})[f.id]
       ? `<div><span class="g" style="color:var(--moss)">✓</span><span>${f.name}<small>${f.txt}</small></span></div>`
-      : `<div class="unseen"><span class="g">·</span><span>${f.name}<small>${f.txt} +${f.r} embers</small></span></div>`).join("")}</div>`;
+      : `<div class="unseen"><span class="g">·</span><span>${f.name}<small>${f.txt} +${f.r} ${tr("embers", "brasas")}</small></span></div>`).join("")}</div>`;
   } else {
-    body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.wild ? " · wild" : ""}${h.daily ? " · daily" : ""}<small>${h.won ? `beat ${MONSTERS[h.boss].name}` : `fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`} · ${h.relics.length} relics · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>No runs yet. Your last twenty will show here.</p>`;
+    body = meta.history.length ? `<div class="hist">${meta.history.map(h => `<div><span><b style="color:${HEROES[h.hero].col}">${HEROES[h.hero].name}</b>${h.asc ? ` · asc ${h.asc}` : ""}${h.wild ? tr(" · wild", " · salvaje") : ""}${h.daily ? tr(" · daily", " · diario") : ""}<small>${h.won ? tr(`beat ${MONSTERS[h.boss].name}`, `venció ${al_(MONSTERS[h.boss])}`) : tr(`fell on floor ${h.row}${h.killer ? `, to ${h.killer}` : ""}`, `cayó en el piso ${h.row}${h.killer ? ` (${h.killer})` : ""}`)} · ${h.relics.length} ${tr("relics", h.relics.length === 1 ? "reliquia" : "reliquias")} · ${h.d}</small></span><span class="gold">${h.score}</span></div>`).join("")}</div>` : `<p>${tr("No runs yet. Your last twenty will show here.", "Aún no hay partidas. Aquí aparecerán las últimas veinte.")}</p>`;
   }
-  return `<div class="sec">Codex <span><button data-go="title">← back</button></span></div><div class="tabs">${tabs.map(([k, n]) => `<button class="${codexTab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>${body}`;
+  return `<div class="sec">${tr("Codex", "Códice")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div><div class="tabs">${tabs.map(([k, n]) => `<button class="${codexTab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>${body}`;
 }
 function relicHTML() {
-  return `<div class="sec">Spoils</div><h2>Take one relic</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">changes how you play</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
+  return `<div class="sec">${tr("Spoils", "Botín")}</div><h2>${tr("Take one relic", "Toma una reliquia")}</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">${tr("changes how you play", "cambia tu forma de jugar")}</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
 }
 function shareText() {
-  return `Lantern Deep${S.daily ? ` · daily ${S.daily}` : ` · ${S.wild ? "wild · " : ""}seed ${seedCode(S.seed, S.wild)}`}${S.dname ? `\n${S.dname}${(S.omens || []).length ? ` (${S.omens.map(k => OMENS[k].name).join(", ")})` : ""}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? `beat ${MONSTERS[S.boss].name}` : `fell on floor ${S.row}`} · ${S.score} pts\n${S.path}`;
+  return `Lantern Deep${S.daily ? ` · ${tr("daily", "diario")} ${S.daily}` : ` · ${S.wild ? tr("wild · ", "salvaje · ") : ""}${tr("seed", "semilla")} ${seedCode(S.seed, S.wild)}`}${S.dname ? `\n${S.dname}${(S.omens || []).length ? ` (${S.omens.map(k => OMENS[k].name).join(", ")})` : ""}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? tr(`beat ${MONSTERS[S.boss].name}`, `venció ${al_(MONSTERS[S.boss])}`) : tr(`fell on floor ${S.row}`, `cayó en el piso ${S.row}`)} · ${S.score} pts\n${S.path}`;
 }
 function overHTML() {
   const o = lastOver || { embers: 0, notes: [] };
-  return `<div class="sec">${S.won ? "The deep is quiet" : `Fell on floor ${S.row}`}<span>${S.daily ? "daily " + S.daily : S.wild ? "wild deep" : ""}</span></div>
-    <h2>${S.won ? `You beat ${MONSTERS[S.boss].name}` : `Your lantern goes out`}</h2>
+  return `<div class="sec">${S.won ? tr("The deep is quiet", "El abismo está en calma") : tr(`Fell on floor ${S.row}`, `Caíste en el piso ${S.row}`)}<span>${S.daily ? tr("daily ", "diario ") + S.daily : S.wild ? tr("wild deep", "abismo salvaje") : ""}</span></div>
+    <h2>${S.won ? tr(`You beat ${MONSTERS[S.boss].name}`, `Venciste ${al_(MONSTERS[S.boss])}`) : tr(`Your lantern goes out`, `Tu farol se apaga`)}</h2>
     ${S.dname ? `<p>${S.dname}${(S.omens || []).length ? ` · ${S.omens.map(k => OMENS[k].name).join(", ")}` : ""}</p>` : ""}
-    ${S.won ? "" : `<p>Killed by <b>${S.killer || "the dark"}</b>.</p>`}
+    ${S.won ? "" : `<p>${tr("Killed by", "Te mató:")} <b>${S.killer || tr("the dark", "la oscuridad")}</b>.</p>`}
     <div class="summary">
-      <span>Floor reached</span><span>${S.row} / ${ROWS}</span>
-      <span>Monsters slain</span><span>${S.kills}</span>
-      <span>Gold</span><span>${S.gold}</span>
-      <span>Relics</span><span>${S.relics.length}</span>
-      <span>Score</span><span>${S.score}${S.asc ? ` (asc ${S.asc})` : ""}</span>
-      <span>Seed</span><span><b>${seedCode(S.seed, S.wild)}</b></span>
-      <span>Embers earned</span><span class="gold">+${o.embers}</span>
+      <span>${tr("Floor reached", "Piso alcanzado")}</span><span>${S.row} / ${ROWS}</span>
+      <span>${tr("Monsters slain", "Monstruos abatidos")}</span><span>${S.kills}</span>
+      <span>${tr("Gold", "Oro")}</span><span>${S.gold}</span>
+      <span>${tr("Relics", "Reliquias")}</span><span>${S.relics.length}</span>
+      <span>${tr("Score", "Puntaje")}</span><span>${S.score}${S.asc ? ` (asc ${S.asc})` : ""}</span>
+      <span>${tr("Seed", "Semilla")}</span><span><b>${seedCode(S.seed, S.wild)}</b></span>
+      <span>${tr("Embers earned", "Brasas ganadas")}</span><span class="gold">+${o.embers}</span>
     </div>
     ${o.notes.map(n => `<p class="unlocked-note">${n}</p>`).join("")}
-    <div class="sec">Your path</div>
+    <div class="sec">${tr("Your path", "Tu camino")}</div>
     <pre class="share" id="shareText">${shareText().replace(/</g, "&lt;")}</pre>
-    <div class="row-btns"><button class="ghost-btn" data-go="share">Share result</button><button class="ghost-btn" data-go="unlocks">Spend embers</button></div>
-    <button class="big-btn" data-go="again">Go down again</button>
-    <button class="ghost-btn" data-go="title">Title screen</button>`;
+    <div class="row-btns"><button class="ghost-btn" data-go="share">${tr("Share result", "Compartir resultado")}</button><button class="ghost-btn" data-go="unlocks">${tr("Spend embers", "Gastar brasas")}</button></div>
+    <button class="big-btn" data-go="again">${tr("Go down again", "Bajar de nuevo")}</button>
+    <button class="ghost-btn" data-go="title">${tr("Title screen", "Menú principal")}</button>`;
 }
 async function shareResult() {
   const t = shareText();
   try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
-  try { await navigator.clipboard.writeText(t); $("tip").textContent = "Result copied."; } catch (e) { $("tip").textContent = "Select the text above to copy it."; }
+  try { await navigator.clipboard.writeText(t); $("tip").textContent = tr("Result copied.", "Resultado copiado."); } catch (e) { $("tip").textContent = tr("Select the text above to copy it.", "Selecciona el texto de arriba para copiarlo."); }
 }
 
 // =====================================================================
@@ -1649,8 +1957,8 @@ function handle(b) {
     if (a === "seed") { seedMsg = ""; screen = "seed"; renderOverlay(); const i = $("seedIn"); if (i) i.focus(); return; }
     if (a === "seedgo") {
       const r = parseSeed($("seedIn") && $("seedIn").value);
-      if (!r) { seedMsg = "Seeds are up to 7 letters and numbers, or W plus 7 for Wild Deep."; return renderOverlay(); }
-      if (r.wild && !wildOpen()) { seedMsg = "That's a Wild Deep seed. Wild Deep opens after your first win."; return renderOverlay(); }
+      if (!r) { seedMsg = tr("Seeds are up to 7 letters and numbers, or W plus 7 for Wild Deep.", "Las semillas tienen hasta 7 letras y números, o W más 7 para el Abismo Salvaje."); return renderOverlay(); }
+      if (r.wild && !wildOpen()) { seedMsg = tr("That's a Wild Deep seed. Wild Deep opens after your first win.", "Esa es una semilla del Abismo Salvaje, que se abre tras tu primera victoria."); return renderOverlay(); }
       pendingSeed = r.seed; pendingWild = r.wild; screen = "heroes"; return renderOverlay();
     }
     if (a === "daily") return startDaily();
@@ -1660,12 +1968,13 @@ function handle(b) {
     if (a === "import") return importSave();
     if (a === "sound") { meta.sound = !meta.sound; saveMeta(); return renderOverlay(); }
     if (a === "haptics") { meta.haptics = !meta.haptics; saveMeta(); return renderOverlay(); }
+    if (a === "lang") { if (S && S.phase !== "over" && store.get(RUN, null)) save(); return setLang(ES ? "en" : "es"); }
   }
   if (!S || S.phase === "over" || screen !== "none") return;
   $("tip").textContent = "";
   if (ds.node) {
     if (reachable().includes(ds.node)) return chooseNode(ds.node);
-    const n = node(ds.node), l = nodeLook(n); $("tip").textContent = `Floor ${n.row}: ${l[2]}. ${l[3]}`; return;
+    const n = node(ds.node), l = nodeLook(n); $("tip").textContent = `${tr("Floor", "Piso")} ${n.row}: ${l[2]}. ${l[3]}`; return;
   }
   if (ds.target !== undefined && S.room && S.room.type === "fight") { S.room.target = +ds.target; return render(); }
   if (!ds.act || S.phase !== "room") return;
