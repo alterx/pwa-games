@@ -56,6 +56,13 @@ header p { margin: 0; color: var(--dim); max-width: 52ch; }
 .install b { color: var(--ink); font-weight: 600; }
 [hidden] { display: none !important; }
 .how { color: var(--dim); font-size: .82rem; max-width: 60ch; }
+header { position: relative; }
+.lang { position: absolute; top: 2px; right: 0; display: flex; align-items: center; gap: 2px; font-size: .78rem; color: var(--edge); }
+.lang button { font: inherit; background: none; border: none; padding: 4px 6px; color: var(--dim); cursor: pointer; letter-spacing: .04em; }
+.lang button[aria-pressed="true"] { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.lang button:hover, .lang button:focus-visible { color: var(--ink); outline: none; }
+.lang button:focus-visible { outline: 1px solid var(--dim); }
+header h1 { padding-right: 76px; }
 .how b { color: var(--ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .game { transition: none; } }
 </style>
@@ -63,21 +70,22 @@ header p { margin: 0; color: var(--dim); max-width: 52ch; }
 <body>
 <main>
   <header>
+    <div class="lang" role="group" aria-label="Language / Idioma"><button type="button" data-lang="en" lang="en">EN</button><span aria-hidden="true">·</span><button type="button" data-lang="es" lang="es">ES</button></div>
     <h1>Pocket Shelf</h1>
-    <p>Small games that install on your phone and keep working offline.</p>
+    <p data-t="tagline">Small games that install on your phone and keep working offline.</p>
     <div class="install" id="install" hidden>
-      <button type="button" id="installBtn" hidden>Install Pocket Shelf</button>
-      <span id="iosHint" hidden>To keep the shelf on your home screen: <b>Share → Add to Home Screen</b>.</span>
+      <button type="button" id="installBtn" data-t="install" hidden>Install Pocket Shelf</button>
+      <span id="iosHint" data-h="iosHint" hidden>To keep the shelf on your home screen: <b>Share → Add to Home Screen</b>.</span>
     </div>
   </header>
 
-  <section class="shelf" aria-label="Games">
+  <section class="shelf" aria-label="Games" data-a="gamesLabel">
     <a class="game" href="lantern-deep/" style="--accent:#ffad42">
       <img src="lantern-deep/icon-192.png" alt="" width="88" height="88">
       <div>
         <h2>Lantern Deep</h2>
-        <p>A roguelike descent. Chart a path down fifteen floors, read each monster's next move, and keep your lantern lit.</p>
-        <div class="tags"><span>roguelike</span><span>10 min runs</span><span>daily run</span></div>
+        <p data-t="ldDesc">A roguelike descent. Chart a path down fifteen floors, read each monster's next move, and keep your lantern lit.</p>
+        <div class="tags"><span data-t="ldTag1">roguelike</span><span data-t="ldTag2">10 min runs</span><span data-t="ldTag3">daily run</span></div>
       </div>
       <div class="prog" id="progLantern" hidden></div>
     </a>
@@ -85,61 +93,159 @@ header p { margin: 0; color: var(--dim); max-width: 52ch; }
       <img src="terrarium-cards/icon-192.png" alt="" width="88" height="88">
       <div>
         <h2>Terrarium Cards</h2>
-        <p>Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.</p>
-        <div class="tags"><span>card strategy</span><span>calm</span><span>12 weeks per jar</span></div>
+        <p data-t="tcDesc">Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.</p>
+        <div class="tags"><span data-t="tcTag1">card strategy</span><span data-t="tcTag2">calm</span><span data-t="tcTag3">12 weeks per jar</span></div>
       </div>
       <div class="prog" id="progTerrarium" hidden></div>
     </a>
   </section>
 
-  <p class="how"><b>To install a single game:</b> open it, then use your browser's <b>Add to Home Screen</b> or <b>Install app</b>. Each game installs as its own app and plays without a connection after the first visit.</p>
+  <p class="how" data-h="how"><b>To install a single game:</b> open it, then use your browser's <b>Add to Home Screen</b> or <b>Install app</b>. Each game installs as its own app and plays without a connection after the first visit.</p>
 </main>
 <script>
 "use strict";
+// ---------- Language (shared with the games: localStorage "pocket-shelf.lang" = "es" | "en") ----------
+const LANG_KEY = "pocket-shelf.lang";
+function detectLang() {
+  try { const v = localStorage.getItem(LANG_KEY); if (v === "es" || v === "en") return v; } catch (e) {}
+  const prefs = [].concat(navigator.languages || [], navigator.language || []);
+  return prefs.some(l => String(l).toLowerCase().startsWith("es")) ? "es" : "en";
+}
+let lang = detectLang();
+
+// Strings. Plain strings, or functions for anything with numbers in it. Keys used by data-t (text),
+// data-h (trusted HTML) and data-a (aria-label) in the markup above.
+const STR = {
+  en: {
+    locale: "en-US",
+    title: "Pocket Shelf",
+    metaDesc: "Small games that install on your phone and play offline.",
+    tagline: "Small games that install on your phone and keep working offline.",
+    install: "Install Pocket Shelf",
+    iosHint: "To keep the shelf on your home screen: <b>Share → Add to Home Screen</b>.",
+    gamesLabel: "Games",
+    ldDesc: "A roguelike descent. Chart a path down fifteen floors, read each monster's next move, and keep your lantern lit.",
+    ldTag1: "roguelike", ldTag2: "10 min runs", ldTag3: "daily run",
+    tcDesc: "Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.",
+    tcTag1: "card strategy", tcTag2: "calm", tcTag3: "12 weeks per jar",
+    how: "<b>To install a single game:</b> open it, then use your browser's <b>Add to Home Screen</b> or <b>Install app</b>. Each game installs as its own app and plays without a connection after the first visit.",
+    heroes: { warden: "Warden", rogue: "Cutpurse", lamp: "Lamplighter", alch: "Alchemist", ringer: "Bellringer", penitent: "Penitent" },
+    hero: "Hero",
+    dailyDone: pts => `Today's daily done${pts != null ? ` · ${pts} pts` : ""}`,
+    dailyOpen: "Today's daily is open",
+    floor: n => `floor ${n}`,
+    atStairs: "at the stairs",
+    tailToday: " · today's daily", tailDaily: " · daily",
+    extraDone: "daily done", extraOpen: "daily open",
+    resumeLD: (hero, where) => `Resume · ${hero}, ${where}`,
+    bestFloor: n => `best floor <b>${n}</b>`,
+    ptsB: n => `<b>${n}</b> pts`,
+    won: (w, r) => `won <b>${w}/${r}</b>`,
+    seasons: ["Spring", "Summer", "Autumn", "Winter"],
+    resumeTC: (w, season) => `Resume week ${w} · ${season}`,
+    pts: n => `${n} pts`,
+    bestPts: n => `best <b>${n}</b> pts`,
+    jarsKept: (w, r) => `<b>${w}/${r}</b> jars kept`,
+    seeds: (n, raw) => `<b>${n}</b> ${raw === 1 ? "seed" : "seeds"}`,
+  },
+  es: {
+    locale: "es-419",
+    title: "Pocket Shelf",
+    metaDesc: "Juegos pequeños que se instalan en tu teléfono y funcionan sin conexión.",
+    tagline: "Juegos pequeños que se instalan en tu teléfono y siguen funcionando sin conexión.",
+    install: "Instalar Pocket Shelf",
+    iosHint: "Para tener el estante en tu pantalla de inicio: <b>Compartir → Agregar a inicio</b>.",
+    gamesLabel: "Juegos",
+    ldDesc: "Un descenso roguelike. Traza tu ruta por quince pisos, anticipa el próximo movimiento de cada monstruo y mantén tu farol encendido.",
+    ldTag1: "roguelike", ldTag2: "partidas de 10 min", ldTag3: "descenso diario",
+    tcDesc: "Mantén en equilibrio un pequeño ecosistema de cristal durante cuatro estaciones jugando cartas de especies y de clima.",
+    tcTag1: "estrategia de cartas", tcTag2: "tranquilo", tcTag3: "12 semanas por frasco",
+    how: "<b>Para instalar un solo juego:</b> ábrelo y usa la opción <b>Agregar a la pantalla de inicio</b> o <b>Instalar app</b> de tu navegador. Cada juego se instala como su propia app y funciona sin conexión después de la primera visita.",
+    heroes: { warden: "Guardián", rogue: "Ratero", lamp: "Farolero", alch: "Alquimista", ringer: "Campanero", penitent: "Penitente" },
+    hero: "Héroe",
+    dailyDone: pts => `Descenso diario de hoy completado${pts != null ? ` · ${pts} pts` : ""}`,
+    dailyOpen: "Descenso diario de hoy disponible",
+    floor: n => `piso ${n}`,
+    atStairs: "en la escalera",
+    tailToday: " · diaria de hoy", tailDaily: " · diaria",
+    extraDone: "diaria completada", extraOpen: "diaria disponible",
+    resumeLD: (hero, where) => `Continuar · ${hero}, ${where}`,
+    bestFloor: n => `mejor piso <b>${n}</b>`,
+    ptsB: n => `<b>${n}</b> pts`,
+    won: (w, r) => `<b>${w}/${r}</b> partidas ganadas`,
+    seasons: ["Primavera", "Verano", "Otoño", "Invierno"],
+    resumeTC: (w, season) => `Continuar semana ${w} · ${season}`,
+    pts: n => `${n} pts`,
+    bestPts: n => `mejor <b>${n}</b> pts`,
+    jarsKept: (w, r) => `<b>${w}/${r}</b> frascos salvados`,
+    seeds: (n, raw) => `<b>${n}</b> ${raw === 1 ? "semilla" : "semillas"}`,
+  },
+};
+const T = () => STR[lang];
+
+function applyLang() {
+  const L = T();
+  document.documentElement.lang = lang;
+  document.title = L.title;
+  const md = document.querySelector('meta[name="description"]'); if (md) md.content = L.metaDesc;
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = L[el.dataset.t]; });
+  document.querySelectorAll("[data-h]").forEach(el => { el.innerHTML = L[el.dataset.h]; });
+  document.querySelectorAll("[data-a]").forEach(el => { el.setAttribute("aria-label", L[el.dataset.a]); });
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+}
+function setLang(v) {
+  if (v !== "es" && v !== "en") return;
+  lang = v;
+  try { localStorage.setItem(LANG_KEY, v); } catch (e) {}
+  applyLang(); refresh();
+}
+document.querySelector(".lang").addEventListener("click", e => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
+
 // ---------- Progress, read-only from each game's saves (same origin, shared localStorage) ----------
-const HERO_NAMES = { warden: "Warden", rogue: "Cutpurse", lamp: "Lamplighter", alch: "Alchemist", ringer: "Bellringer", penitent: "Penitent" };
 function readJSON(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 // Same local-date format as Lantern Deep's today().
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const num = v => (typeof v === "number" && isFinite(v) ? v : 0);
-const fmt = n => num(n).toLocaleString("en-US");
+const fmt = n => num(n).toLocaleString(T().locale);
 
 function lanternLines() {
+  const L = T();
   const out = [], meta = readJSON("lantern-deep.meta.v2"), run = readJSON("lantern-deep.run.v3"), d = today();
   const hasMeta = meta && typeof meta === "object" && (num(meta.runs) > 0 || num(meta.bestRow) > 0);
   const done = hasMeta && meta.daily && typeof meta.daily === "object" ? meta.daily[d] : null;
-  const dailyTxt = done ? `today's daily done${done && done.score != null ? ` · ${fmt(done.score)} pts` : ""}` : "today's daily is open";
+  const dailyTxt = done ? L.dailyDone(done && done.score != null ? fmt(done.score) : null) : L.dailyOpen;
   if (run && typeof run === "object" && run.phase && run.phase !== "over") {
-    const hero = HERO_NAMES[run.hero] || "Hero", row = num(run.row);
-    const where = row > 0 ? `floor ${row}` : "at the stairs";
-    const tail = run.daily ? (run.daily === d ? " · today's daily" : " · daily") : "";
+    const hero = L.heroes[run.hero] || L.hero, row = num(run.row);
+    const where = row > 0 ? L.floor(row) : L.atStairs;
+    const tail = run.daily ? (run.daily === d ? L.tailToday : L.tailDaily) : "";
     // When the saved run is today's daily, the daily status is already obvious.
-    const extra = hasMeta && run.daily !== d ? `<i> · ${done ? "daily done" : "daily open"}</i>` : "";
-    out.push(`<span class="now">Resume · ${esc(hero)}, ${where}${tail}${extra}</span>`);
+    const extra = hasMeta && run.daily !== d ? `<i> · ${done ? L.extraDone : L.extraOpen}</i>` : "";
+    out.push(`<span class="now">${L.resumeLD(esc(hero), where)}${tail}${extra}</span>`);
   } else if (hasMeta) {
-    out.push(`<span class="now">${dailyTxt.charAt(0).toUpperCase() + dailyTxt.slice(1)}</span>`);
+    out.push(`<span class="now">${dailyTxt}</span>`);
   }
   if (hasMeta) {
     const bits = [];
-    if (num(meta.bestRow) > 0) bits.push(`best floor <b>${num(meta.bestRow)}</b>`);
-    if (num(meta.bestScore) > 0) bits.push(`<b>${fmt(meta.bestScore)}</b> pts`);
-    if (num(meta.runs) > 0) bits.push(`won <b>${num(meta.wins)}/${num(meta.runs)}</b>`);
+    if (num(meta.bestRow) > 0) bits.push(L.bestFloor(num(meta.bestRow)));
+    if (num(meta.bestScore) > 0) bits.push(L.ptsB(fmt(meta.bestScore)));
+    if (num(meta.runs) > 0) bits.push(L.won(num(meta.wins), num(meta.runs)));
     if (bits.length) out.push(`<span class="rec">${bits.join(" · ")}</span>`);
   }
   return out;
 }
 function terrariumLines() {
+  const L = T();
   const out = [], meta = readJSON("terrarium-cards.meta.v1"), run = readJSON("terrarium-cards.run.v1");
   if (run && typeof run === "object" && run.phase !== "over" && num(run.week) > 0) {
-    const season = ["Spring", "Summer", "Autumn", "Winter"][Math.min(3, Math.floor((num(run.week) - 1) / 3))];
-    out.push(`<span class="now">Resume week ${num(run.week)} · ${season}${run.score ? ` · ${fmt(run.score)} pts` : ""}</span>`);
+    const season = L.seasons[Math.min(3, Math.floor((num(run.week) - 1) / 3))];
+    out.push(`<span class="now">${L.resumeTC(num(run.week), season)}${run.score ? ` · ${L.pts(fmt(run.score))}` : ""}</span>`);
   }
   if (meta && typeof meta === "object" && (num(meta.runs) > 0 || num(meta.seeds) > 0)) {
     const bits = [];
-    if (num(meta.best) > 0) bits.push(`best <b>${fmt(meta.best)}</b> pts`);
-    if (num(meta.runs) > 0) bits.push(`<b>${num(meta.wins)}/${num(meta.runs)}</b> jars kept`);
-    if (num(meta.seeds) > 0) bits.push(`<b>${fmt(meta.seeds)}</b> seeds`);
+    if (num(meta.best) > 0) bits.push(L.bestPts(fmt(meta.best)));
+    if (num(meta.runs) > 0) bits.push(L.jarsKept(num(meta.wins), num(meta.runs)));
+    if (num(meta.seeds) > 0) bits.push(L.seeds(fmt(meta.seeds), num(meta.seeds)));
     if (bits.length) out.push(`<span class="rec">${bits.join(" · ")}</span>`);
   }
   return out;
@@ -153,10 +259,18 @@ function refresh() {
   try { show("progLantern", lanternLines()); } catch (e) { show("progLantern", []); }
   try { show("progTerrarium", terrariumLines()); } catch (e) { show("progTerrarium", []); }
 }
+applyLang();
 refresh();
 window.addEventListener("pageshow", refresh);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
-window.addEventListener("storage", refresh);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  const v = detectLang(); if (v !== lang) { lang = v; applyLang(); }
+  refresh();
+});
+window.addEventListener("storage", e => {
+  if (e.key === LANG_KEY || e.key === null) { const v = detectLang(); if (v !== lang) { lang = v; applyLang(); } }
+  refresh();
+});
 
 // ---------- Install the shelf itself ----------
 const installBox = document.getElementById("install"), installBtn = document.getElementById("installBtn"), iosHint = document.getElementById("iosHint");

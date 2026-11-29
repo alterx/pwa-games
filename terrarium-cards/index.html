@@ -67,6 +67,9 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--amber); out
 .week small { font-family: var(--f-body); font-weight: 400; font-size: 0.8rem; color: var(--mute); margin-left: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
 .stats { display: flex; gap: 12px; align-items: center; font-family: var(--f-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .hearts { letter-spacing: 2px; }
+/* Spanish labels run longer; tighten the top bar a touch so it stays on one row on ~400px phones. */
+html[lang="es"] .stats { gap: 8px; }
+html[lang="es"] .week small { letter-spacing: 0.02em; margin-left: 5px; }
 .icon-btn { background: var(--glass); border: 1px solid var(--glass-2); border-radius: 8px; padding: 4px 9px; font-size: 0.85rem; }
 
 /* Tank */
@@ -123,7 +126,7 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 .card .latin { margin-top: auto; font-style: italic; font-size: 0.66rem; color: #6b7a6f; border-top: 1px dashed #b8c2a6; padding-top: 3px; }
 .card.k-weather { background: #dbe7ea; }
 .card.k-tool { background: #ece2cf; }
-.end-btn { background: var(--moss); color: var(--ink); border: none; border-radius: 999px; padding: 10px 18px; font-family: var(--f-display); font-weight: 800; font-size: 1rem; }
+.end-btn { white-space: nowrap; background: var(--moss); color: var(--ink); border: none; border-radius: 999px; padding: 10px 18px; font-family: var(--f-display); font-weight: 800; font-size: 1rem; }
 .end-btn:disabled { opacity: .5; }
 
 /* Overlays */
@@ -159,6 +162,10 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 .note.ok { color: var(--moss); } .note.bad { color: var(--rust); }
 .summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-family: var(--f-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .summary span:nth-child(odd) { color: var(--mute); font-family: var(--f-body); }
+.panel-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lang { display: flex; align-items: center; gap: 2px; font-family: var(--f-mono); font-size: 0.75rem; color: #2d5a4f; }
+.lang button { background: none; border: none; padding: 4px 6px; color: var(--mute); letter-spacing: 0.06em; border-radius: 6px; }
+.lang button[aria-pressed="true"] { color: var(--ink); background: var(--moss); }
 
 @media (max-height: 700px) {
   .card { min-height: 128px; flex-basis: 106px; }
@@ -174,18 +181,18 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
   <div class="top">
     <div class="week" id="weekLabel">Week 1 <small>Spring</small></div>
     <div class="stats">
-      <span class="hearts" id="hearts" aria-label="Lives"></span>
+      <span class="hearts" id="hearts" aria-label="Lives" data-a="lives"></span>
       <span id="score">0 pts</span>
-      <button class="icon-btn" id="menuBtn" aria-label="Open menu">Menu</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Open menu" data-a="openMenu" data-t="menu">Menu</button>
     </div>
   </div>
 
   <div class="tank-wrap">
-    <canvas id="tank" aria-label="The terrarium"></canvas>
+    <canvas id="tank" aria-label="The terrarium" data-a="tankLabel"></canvas>
     <div class="gauges">
-      <span class="gauge">Water <b id="gWater">6</b>/10</span>
-      <span class="gauge">Light <b id="gLight">6</b>/10</span>
-      <span class="gauge">Soil <b id="gSoil">5</b>/10</span>
+      <span class="gauge"><span data-t="water">Water</span> <b id="gWater">6</b>/10</span>
+      <span class="gauge"><span data-t="light">Light</span> <b id="gLight">6</b>/10</span>
+      <span class="gauge"><span data-t="soil">Soil</span> <b id="gSoil">5</b>/10</span>
     </div>
     <div class="toast" id="toast"></div>
   </div>
@@ -197,7 +204,7 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
     <div class="dock-head">
       <div class="energy" id="energy"></div>
       <span class="deckinfo" id="deckinfo"></span>
-      <button class="end-btn" id="endBtn">End week</button>
+      <button class="end-btn" id="endBtn" data-t="endWeek">End week</button>
     </div>
     <div class="hand" id="hand"></div>
   </div>
@@ -252,6 +259,202 @@ const STARTER = ["mossPatch", "mossPatch", "fernFronds", "snailPair", "snailPair
 const BASE_POOL = ["mossPatch", "fernFronds", "snailPair", "frogSpawn", "rain", "mister", "sunlamp", "shade", "compost", "prune", "pick", "rehome", "dew", "notes", "hibernate"];
 const SPECIES_CARD = { bloom: "bloomSeeds", fungi: "sporeBed", beetle: "beetleBrood", spider: "eggSac" };
 
+// ---------- Language (shared with Pocket Shelf: localStorage "pocket-shelf.lang" = "es" | "en") ----------
+const LANG_KEY = "pocket-shelf.lang";
+function detectLang() {
+  try { const v = localStorage.getItem(LANG_KEY); if (v === "es" || v === "en") return v; } catch (e) {}
+  const prefs = [].concat(navigator.languages || [], navigator.language || []);
+  return prefs.some(l => String(l).toLowerCase().startsWith("es")) ? "es" : "en";
+}
+let lang = detectLang();
+
+// UI strings: plain strings, or functions for anything with numbers/names in it.
+// Per-language overlays for the data tables live under species / cards / events / blurbs.
+const I18N = {
+  en: {
+    locale: "en-US",
+    docTitle: "Terrarium Cards",
+    metaDesc: "Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.",
+    lives: "Lives", menu: "Menu", openMenu: "Open menu", tankLabel: "The terrarium",
+    water: "Water", light: "Light", soil: "Soil", endWeek: "End week",
+    seasons: ["Spring", "Summer", "Autumn", "Winter"],
+    weekLabel: (w, season, total) => `Week ${w}<small>${season} · of ${total}</small>`,
+    pts: n => `${n} pts`,
+    energy: "Energy",
+    deckInfo: (d, u) => `deck ${d} · used ${u}`,
+    kinds: { plant: "Flora", herb: "Grazer", pred: "Hunter", fungi: "Fungus", weather: "Weather", tool: "Keeper" },
+    noEnergy: "Not enough energy this week.",
+    addSpecies: (n, k) => `+${n} ${SPECIES[k].name.toLowerCase()}`,
+    fx: { rain: "Water +3", mister: "Water +1", sunlamp: "Light +3 this week", shade: "Light −3 this week", compost: "Soil +3",
+      prune: "Plants trimmed", pick: "Herbivores released outside", rehome: "Predators rehomed", dew: "Water +2, drew 1",
+      notes: "Drew 2 cards", hibernate: "A quiet week ahead" },
+    wentExtinct: ems => `${ems.join(" ")} went extinct`,
+    // Log entries (stored in the save as [key, ...args] so they re-render in either language).
+    logStart: () => "Spring arrives. Keep every species alive and inside its green band.",
+    logWeek: (w, pts) => `Week ${w} scored <b>${pts}</b>.`,
+    logEvent: id => { const e = t("events")[id]; return `<b>${e[0]}.</b> ${e[1]}`; },
+    logExtinct: ks => `<b>Extinct:</b> ${ks.map(k => spName(k).toLowerCase()).join(", ")}.`,
+    logSeason: (s, l) => `${t("seasons")[s]} begins. Light now ${l}/10.`,
+    logAdded: id => `Added <b>${cardTitle(id)}</b> to your deck.`,
+    events: {
+      heatwave: ["Heatwave", "Water −2."], storm: ["Thunderstorm", "Water +2."], blight: ["Blight", "Your biggest plant loses a quarter of its growth."],
+      stowaways: ["Stowaways", "3 leaf beetles crawled in with the compost."], cold: ["Cold snap", "Every animal population drops 15%."],
+      mould: ["Mould bloom", "Plants −15%. Soil +1."], flush: ["Spring flush", "Every plant grows 15%."],
+    },
+    blurbs: { beetle: "Fast-breeding grazer that prefers ferns and violets.", bloom: "A light-loving flower. Thrives in summer.", spider: "Hardy hunter that survives lean weeks.", fungi: "Recycles the dead into rich soil." },
+    // Title / seed bank
+    titleEyebrow: "A field station in a jar",
+    titleIntro: "Keep a tiny ecosystem alive for <b>four seasons</b> (12 weeks). Each week you get <b>3 energy</b> and a hand of cards: add species, change the weather, or step in as the keeper. Then the jar lives one week on its own.",
+    rules: ["Every species scores more while its count sits in its <b>green band</b>.", "Plants feed grazers, grazers feed hunters. Keep all three alive for a bonus.",
+      "Each extinction costs a leaf 🍃. Lose all three and the jar fails.", "At the start of each season, pick a new card for your deck."],
+    resumeWeek: w => `Resume week ${w}`, newJar: "New jar", plantJar: "Plant a new jar",
+    seeds: (n, raw) => `${n} ${raw === 1 ? "seed" : "seeds"}`,
+    bankLine: (seeds, best, wins, runs) => `Seed bank · <span class="seeds">${seeds}</span> · best ${best} pts · ${wins}/${runs} jars kept`,
+    owned: "In your seed bank",
+    earnNote: "Earn seeds from every run. Unlocked species show up as card choices between seasons.",
+    langLabel: "Language",
+    // Save backup
+    backup: "Save backup", backupNote: "Move your seed bank and jar to another phone or browser.",
+    exportSave: "Export save", importSave: "Import save",
+    exportIntro: "This code holds your seed bank, unlocked species and any jar in progress. Keep it somewhere safe, then use <b>Import save</b> on the other device.",
+    saveCode: "Save code", copyCode: "Copy code", backToBank: "Back to the seed bank",
+    shareTitle: "Terrarium Cards save",
+    shared: "Save shared. You can also copy the code below.",
+    shareCancelled: "Sharing cancelled. You can copy the code below instead.",
+    copied: "Save code copied to your clipboard.",
+    selectCopy: "Select the code below and copy it.",
+    noClipboard: "Couldn't reach the clipboard. Select the code and copy it.",
+    importIntro: "Paste a code from <b>Export save</b>. It replaces the seed bank and jar on this device.",
+    importLabel: "Save code to import", importPlaceholder: "Paste your save code here",
+    restore: "Restore save", cancel: "Cancel",
+    errNotCode: "That doesn't look like a save code. Check that you copied all of it.",
+    errWrongGame: "That code isn't a Terrarium Cards save.",
+    errNewer: "That save comes from a newer version of the game.",
+    errEmpty: "That save code is empty.",
+    errPasteFirst: "Paste a save code first.",
+    fromDate: d => ` from ${d}`,
+    confirmRestore: when => `Restore this save${when}? Your current seed bank and jar on this device will be replaced.`,
+    errWrite: "Couldn't write the save on this device (storage may be full or blocked).",
+    // Draft
+    seasonBegins: s => `${t("seasons")[s]} begins`,
+    draftTitle: "Add one card to your deck",
+    draftInfo: (l, evap) => `Light this season: <b>${l}/10</b>. Water dries out ${evap > 1 ? "<b>fast</b>" : evap < 0.7 ? "slowly" : "steadily"}.`,
+    skip: "Skip",
+    // End of jar
+    overWon: "Four seasons kept", overLost: w => `Jar failed in week ${w}`,
+    overWonTitle: "The jar made it through the year", overLostTitle: "The ecosystem collapsed",
+    score: "Score", stillLiving: "Still living", nothing: "nothing", seedsEarned: "Seeds earned", seedBank: "Seed bank",
+    tipWon: "Spend seeds on new species and try for a higher score.",
+    tipLost: "Tip: watch the arrows. A rising grazer count usually means a plant crash two weeks later.",
+  },
+  es: {
+    locale: "es-419",
+    docTitle: "Terrarium Cards",
+    metaDesc: "Mantén en equilibrio un pequeño ecosistema de cristal durante cuatro estaciones jugando cartas de especies y de clima.",
+    lives: "Vidas", menu: "Menú", openMenu: "Abrir menú", tankLabel: "El terrario",
+    water: "Agua", light: "Luz", soil: "Suelo", endWeek: "Pasar semana",
+    seasons: ["Primavera", "Verano", "Otoño", "Invierno"],
+    seasonsThe: ["la primavera", "el verano", "el otoño", "el invierno"],
+    weekLabel: (w, season, total) => `Semana ${w}/${total}<small>${season}</small>`,
+    pts: n => `${n} pts`,
+    energy: "Energía",
+    deckInfo: (d, u) => `mazo ${d} · usadas ${u}`,
+    kinds: { plant: "Flora", herb: "Herbívoro", pred: "Cazador", fungi: "Hongo", weather: "Clima", tool: "Cuidador" },
+    noEnergy: "No te alcanza la energía esta semana.",
+    addSpecies: (n, k) => `+${n} ${t("species")[k].pl}`,
+    fx: { rain: "Agua +3", mister: "Agua +1", sunlamp: "Luz +3 esta semana", shade: "Luz −3 esta semana", compost: "Suelo +3",
+      prune: "Plantas podadas", pick: "Herbívoros liberados afuera", rehome: "Depredadores reubicados", dew: "Agua +2, robaste 1",
+      notes: "Robaste 2 cartas", hibernate: "Se viene una semana tranquila" },
+    wentExtinct: ems => `${ems.length === 1 ? "Se extinguió" : "Se extinguieron"} ${ems.join(" ")}`,
+    logStart: () => "Llega la primavera. Mantén cada especie viva y dentro de su franja verde.",
+    logWeek: (w, pts) => `La semana ${w} sumó <b>${pts}</b> pts.`,
+    logEvent: id => { const e = t("events")[id]; return `<b>${e[0]}.</b> ${e[1]}`; },
+    logExtinct: ks => `<b>Extinción:</b> ${ks.map(k => spName(k).toLowerCase()).join(", ")}.`,
+    logSeason: (s, l) => `Comienza ${t("seasonsThe")[s]}. La luz ahora es ${l}/10.`,
+    logAdded: id => `Agregaste <b>${cardTitle(id)}</b> a tu mazo.`,
+    species: {
+      moss: { name: "Musgo cojín", pl: "musgo cojín" }, fern: { name: "Helecho fino", pl: "helechos finos" },
+      bloom: { name: "Violeta vítrea", pl: "violetas vítreas" }, fungi: { name: "Coprino", pl: "coprinos" },
+      snail: { name: "Caracol común", pl: "caracoles" }, beetle: { name: "Escarabajo", pl: "escarabajos" },
+      frog: { name: "Rana de cristal", pl: "ranas de cristal" }, spider: { name: "Araña", pl: "arañas" },
+    },
+    cards: {
+      mossPatch: ["Mata de musgo", "Añade 6 de musgo cojín."],
+      fernFronds: ["Frondas de helecho", "Añade 4 helechos finos."],
+      bloomSeeds: ["Semillas de violeta", "Añade 4 violetas vítreas. Aman la luz."],
+      sporeBed: ["Lecho de esporas", "Añade 3 coprinos. Los hongos nutren el suelo."],
+      snailPair: ["Par de caracoles", "Añade 3 caracoles."],
+      beetleBrood: ["Cría de escarabajos", "Añade 4 escarabajos. Se reproducen rápido."],
+      frogSpawn: ["Huevos de rana", "Añade 2 ranas de cristal."],
+      eggSac: ["Saco de huevos", "Añade 2 arañas. Cazadoras resistentes."],
+      rain: ["Chaparrón", "Agua +3."],
+      mister: ["Rociador", "Agua +1."],
+      sunlamp: ["Lámpara solar", "Luz +3 esta semana."],
+      shade: ["Malla de sombra", "Luz −3 esta semana. Ahorra agua."],
+      compost: ["Abono", "Suelo +3."],
+      prune: ["Poda", "Plantas −30%. Suelo +1."],
+      pick: ["Captura y suelta", "Herbívoros −40%."],
+      rehome: ["Reubicar cazadores", "Depredadores −40%."],
+      dew: ["Mañana de rocío", "Agua +2. Roba 1 carta."],
+      notes: ["Notas de campo", "Roba 2 cartas."],
+      hibernate: ["Semana tranquila", "Mitad de bajas animales y sin eventos esta semana."],
+    },
+    events: {
+      heatwave: ["Ola de calor", "Agua −2."], storm: ["Tormenta", "Agua +2."], blight: ["Plaga", "Tu planta más abundante pierde un cuarto de su crecimiento."],
+      stowaways: ["Polizones", "3 escarabajos llegaron escondidos en el abono."], cold: ["Helada", "Todas las poblaciones animales bajan un 15%."],
+      mould: ["Brote de moho", "Plantas −15%. Suelo +1."], flush: ["Estallido primaveral", "Todas las plantas crecen un 15%."],
+    },
+    blurbs: { beetle: "Herbívoro que se reproduce rápido y prefiere helechos y violetas.", bloom: "Una flor que ama la luz. Prospera en verano.", spider: "Cazadora resistente que aguanta las semanas de escasez.", fungi: "Recicla a los muertos y los vuelve suelo fértil." },
+    titleEyebrow: "Una estación de campo en un frasco",
+    titleIntro: "Mantén vivo un pequeño ecosistema durante <b>cuatro estaciones</b> (12 semanas). Cada semana tienes <b>3 de energía</b> y una mano de cartas: agrega especies, cambia el clima o interviene como cuidador. Luego el frasco vive una semana por su cuenta.",
+    rules: ["Cada especie suma más mientras su población está dentro de su <b>franja verde</b>.", "Las plantas alimentan a los herbívoros y estos a los cazadores. Mantén vivos los tres niveles para ganar un bono.",
+      "Cada extinción te cuesta una hoja 🍃. Si pierdes las tres, el frasco fracasa.", "Al inicio de cada estación, elige una carta nueva para tu mazo."],
+    resumeWeek: w => `Continuar semana ${w}`, newJar: "Frasco nuevo", plantJar: "Plantar un frasco nuevo",
+    seeds: (n, raw) => `${n} ${raw === 1 ? "semilla" : "semillas"}`,
+    bankLine: (seeds, best, wins, runs) => `Banco de semillas · <span class="seeds">${seeds}</span> · mejor ${best} pts · ${wins}/${runs} frascos salvados`,
+    owned: "En tu banco de semillas",
+    earnNote: "Ganas semillas en cada partida. Las especies desbloqueadas aparecen como opciones de carta entre estaciones.",
+    langLabel: "Idioma",
+    backup: "Copia de seguridad", backupNote: "Lleva tu banco de semillas y tu frasco a otro teléfono o navegador.",
+    exportSave: "Exportar partida", importSave: "Importar partida",
+    exportIntro: "Este código guarda tu banco de semillas, las especies desbloqueadas y cualquier frasco en curso. Guárdalo en un lugar seguro y luego usa <b>Importar partida</b> en el otro dispositivo.",
+    saveCode: "Código de partida", copyCode: "Copiar código", backToBank: "Volver al banco de semillas",
+    shareTitle: "Partida de Terrarium Cards",
+    shared: "Partida compartida. También puedes copiar el código de abajo.",
+    shareCancelled: "Cancelaste el envío. Puedes copiar el código de abajo.",
+    copied: "Código copiado al portapapeles.",
+    selectCopy: "Selecciona el código de abajo y cópialo.",
+    noClipboard: "No se pudo acceder al portapapeles. Selecciona el código y cópialo.",
+    importIntro: "Pega un código de <b>Exportar partida</b>. Reemplazará el banco de semillas y el frasco de este dispositivo.",
+    importLabel: "Código de partida para importar", importPlaceholder: "Pega aquí tu código de partida",
+    restore: "Restaurar partida", cancel: "Cancelar",
+    errNotCode: "Eso no parece un código de partida. Revisa que lo hayas copiado completo.",
+    errWrongGame: "Ese código no es una partida de Terrarium Cards.",
+    errNewer: "Esa partida viene de una versión más nueva del juego.",
+    errEmpty: "Ese código de partida está vacío.",
+    errPasteFirst: "Primero pega un código de partida.",
+    fromDate: d => ` del ${d}`,
+    confirmRestore: when => `¿Restaurar esta partida${when}? Se reemplazarán el banco de semillas y el frasco actuales de este dispositivo.`,
+    errWrite: "No se pudo guardar la partida en este dispositivo (el almacenamiento puede estar lleno o bloqueado).",
+    seasonBegins: s => `Comienza ${t("seasonsThe")[s]}`,
+    draftTitle: "Agrega una carta a tu mazo",
+    draftInfo: (l, evap) => `Luz en esta estación: <b>${l}/10</b>. El agua se evapora ${evap > 1 ? "<b>rápido</b>" : evap < 0.7 ? "despacio" : "a ritmo constante"}.`,
+    skip: "Omitir",
+    overWon: "Cuatro estaciones superadas", overLost: w => `El frasco fracasó en la semana ${w}`,
+    overWonTitle: "El frasco sobrevivió todo el año", overLostTitle: "El ecosistema colapsó",
+    score: "Puntaje", stillLiving: "Siguen vivos", nothing: "nada", seedsEarned: "Semillas ganadas", seedBank: "Banco de semillas",
+    tipWon: "Gasta semillas en especies nuevas e intenta superar tu puntaje.",
+    tipLost: "Consejo: fíjate en las flechas. Si los herbívoros van en aumento, las plantas suelen desplomarse dos semanas después.",
+  },
+};
+function t(key, ...args) { const v = key in I18N[lang] ? I18N[lang][key] : I18N.en[key]; return typeof v === "function" ? v(...args) : v; }
+const nf = (n, opts) => Number(n).toLocaleString(t("locale"), opts);
+const spName = k => (I18N[lang].species && I18N[lang].species[k] ? I18N[lang].species[k].name : SPECIES[k].name);
+const cardTitle = id => (I18N[lang].cards && I18N[lang].cards[id] ? I18N[lang].cards[id][0] : CARDS[id].title);
+const cardTxt = id => (I18N[lang].cards && I18N[lang].cards[id] ? I18N[lang].cards[id][1] : CARDS[id].txt);
+// A stored log is a list of [key, ...args]; very old saves stored English HTML.
+const logHTML = log => Array.isArray(log) ? log.map(([k, ...a]) => { try { return t(k, ...a); } catch (e) { return ""; } }).join(" ") : (lang === "en" ? String(log || "") : "");
+
 // ---------- Utilities ----------
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -279,7 +482,7 @@ function newRun() {
     env: { water: 6, soil: 5, lightMod: 0 },
     pop, prev: { ...pop }, everSeen: { moss: 1, fern: 1, snail: 1, frog: 1 },
     deck: shuffle(STARTER.slice()), draw: [], discard: [], hand: [],
-    quiet: false, phase: "play", log: "Spring arrives. Keep every species alive and inside its green band.",
+    quiet: false, phase: "play", log: [["logStart"]],
     lastWeekPts: 0,
   };
   S.draw = S.deck.slice();
@@ -294,7 +497,8 @@ function drawCards(n) {
     S.hand.push(S.draw.pop());
   }
 }
-const season = () => SEASONS[Math.min(3, Math.floor((S.week - 1) / 3))];
+const seasonIdx = () => Math.min(3, Math.floor((S.week - 1) / 3));
+const season = () => SEASONS[seasonIdx()];
 const light = () => clamp(season().light + S.env.lightMod, 0, 10);
 const plantK = () => 18 + S.env.soil * 3;
 
@@ -379,17 +583,17 @@ function randomEvent(st) {
   if (st.quiet || rand() > 0.35) return null;
   const s = Math.floor((st.week - 1) / 3);
   const opts = [];
-  if (s === 1) opts.push(["Heatwave", "Water −2.", () => st.env.water = clamp(st.env.water - 2, 0, 10)]);
-  opts.push(["Thunderstorm", "Water +2.", () => st.env.water = clamp(st.env.water + 2, 0, 10)]);
-  opts.push(["Blight", "Your biggest plant loses a quarter of its growth.", () => {
+  if (s === 1) opts.push(["heatwave", () => st.env.water = clamp(st.env.water - 2, 0, 10)]);
+  opts.push(["storm", () => st.env.water = clamp(st.env.water + 2, 0, 10)]);
+  opts.push(["blight", () => {
     const k = ["moss", "fern", "bloom"].sort((a, b) => st.pop[b] - st.pop[a])[0]; st.pop[k] *= 0.75; }]);
-  if (isUnlocked("beetle")) opts.push(["Stowaways", "3 leaf beetles crawled in with the compost.", () => { st.pop.beetle += 3; st.everSeen.beetle = 1; }]);
-  if (s === 3) opts.push(["Cold snap", "Every animal population drops 15%.", () => ["snail", "beetle", "frog", "spider"].forEach(k => st.pop[k] *= 0.85)]);
-  if (st.env.water > 7) opts.push(["Mould bloom", "Plants −15%. Soil +1.", () => { ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 0.85); st.env.soil = clamp(st.env.soil + 1, 0, 10); }]);
-  if (s === 0) opts.push(["Spring flush", "Every plant grows 15%.", () => ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 1.15)]);
+  if (isUnlocked("beetle")) opts.push(["stowaways", () => { st.pop.beetle += 3; st.everSeen.beetle = 1; }]);
+  if (s === 3) opts.push(["cold", () => ["snail", "beetle", "frog", "spider"].forEach(k => st.pop[k] *= 0.85)]);
+  if (st.env.water > 7) opts.push(["mould", () => { ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 0.85); st.env.soil = clamp(st.env.soil + 1, 0, 10); }]);
+  if (s === 0) opts.push(["flush", () => ["moss", "fern", "bloom"].forEach(k => st.pop[k] *= 1.15)]);
   const e = opts[Math.floor(rand() * opts.length)];
-  e[2]();
-  return `<b>${e[0]}.</b> ${e[1]}`;
+  e[1]();
+  return e[0]; // event id; text comes from t("events")
 }
 
 // ---------- Actions ----------
@@ -397,24 +601,24 @@ function canPlay(id) { return S.phase === "play" && CARDS[id].cost <= S.energy; 
 
 function playCard(i) {
   const id = S.hand[i], c = CARDS[id];
-  if (!canPlay(id)) { toast(c.cost > S.energy ? "Not enough energy this week." : ""); return; }
+  if (!canPlay(id)) { toast(c.cost > S.energy ? t("noEnergy") : ""); return; }
   S.energy -= c.cost;
   S.hand.splice(i, 1); S.discard.push(id);
   const E = S.env, P = S.pop;
   let msg = "";
-  if (c.kind === "species") { P[c.sp] += c.n; S.everSeen[c.sp] = 1; msg = `+${c.n} ${SPECIES[c.sp].name.toLowerCase()}`; }
+  if (c.kind === "species") { P[c.sp] += c.n; S.everSeen[c.sp] = 1; msg = t("addSpecies", c.n, c.sp); }
   else switch (id) {
-    case "rain": E.water = clamp(E.water + 3, 0, 10); msg = "Water +3"; break;
-    case "mister": E.water = clamp(E.water + 1, 0, 10); msg = "Water +1"; break;
-    case "sunlamp": E.lightMod += 3; msg = "Light +3 this week"; break;
-    case "shade": E.lightMod -= 3; msg = "Light −3 this week"; break;
-    case "compost": E.soil = clamp(E.soil + 3, 0, 10); msg = "Soil +3"; break;
-    case "prune": ["moss", "fern", "bloom"].forEach(k => P[k] *= 0.7); E.soil = clamp(E.soil + 1, 0, 10); msg = "Plants trimmed"; break;
-    case "pick": ["snail", "beetle"].forEach(k => P[k] *= 0.6); msg = "Herbivores released outside"; break;
-    case "rehome": ["frog", "spider"].forEach(k => P[k] *= 0.6); msg = "Predators rehomed"; break;
-    case "dew": E.water = clamp(E.water + 2, 0, 10); drawCards(1); msg = "Water +2, drew 1"; break;
-    case "notes": drawCards(2); msg = "Drew 2 cards"; break;
-    case "hibernate": S.quiet = true; msg = "A quiet week ahead"; break;
+    case "rain": E.water = clamp(E.water + 3, 0, 10); msg = t("fx")[id]; break;
+    case "mister": E.water = clamp(E.water + 1, 0, 10); msg = t("fx")[id]; break;
+    case "sunlamp": E.lightMod += 3; msg = t("fx")[id]; break;
+    case "shade": E.lightMod -= 3; msg = t("fx")[id]; break;
+    case "compost": E.soil = clamp(E.soil + 3, 0, 10); msg = t("fx")[id]; break;
+    case "prune": ["moss", "fern", "bloom"].forEach(k => P[k] *= 0.7); E.soil = clamp(E.soil + 1, 0, 10); msg = t("fx")[id]; break;
+    case "pick": ["snail", "beetle"].forEach(k => P[k] *= 0.6); msg = t("fx")[id]; break;
+    case "rehome": ["frog", "spider"].forEach(k => P[k] *= 0.6); msg = t("fx")[id]; break;
+    case "dew": E.water = clamp(E.water + 2, 0, 10); drawCards(1); msg = t("fx")[id]; break;
+    case "notes": drawCards(2); msg = t("fx")[id]; break;
+    case "hibernate": S.quiet = true; msg = t("fx")[id]; break;
   }
   toast(msg);
   spawnSprites();
@@ -433,11 +637,11 @@ function endWeek() {
   }
   S.hearts -= lost.length;
   const pts = scoreWeek(S); S.score += pts; S.lastWeekPts = pts;
-  const parts = [`Week ${S.week} scored <b>${pts}</b>.`];
-  if (ev) parts.push(ev);
-  if (lost.length) parts.push(`<b>Extinct:</b> ${lost.map(k => SPECIES[k].name.toLowerCase()).join(", ")}.`);
-  S.log = parts.join(" ");
-  if (lost.length) toast(`${lost.map(k => SPECIES[k].em).join(" ")} went extinct`);
+  const parts = [["logWeek", S.week, pts]];
+  if (ev) parts.push(["logEvent", ev]);
+  if (lost.length) parts.push(["logExtinct", lost]);
+  S.log = parts;
+  if (lost.length) toast(t("wentExtinct", lost.map(k => SPECIES[k].em)));
 
   S.discard.push(...S.hand); S.hand = [];
   S.quiet = false;
@@ -462,7 +666,8 @@ function makeDraft() {
 function takeDraft(id) {
   if (id) S.discard.push(id);
   S.phase = "play"; S.draftOpts = null;
-  S.log = `${season().name} begins. Light now ${season().light}/10.` + (id ? ` Added <b>${CARDS[id].title}</b> to your deck.` : "");
+  S.log = [["logSeason", seasonIdx(), season().light]];
+  if (id) S.log.push(["logAdded", id]);
   drawCards(HAND);
   saveRun(); render();
 }
@@ -482,25 +687,32 @@ function saveRun() { if (S && S.phase !== "over") store.set(RUN_KEY, S); }
 function cardHTML(id, extra = "") {
   const c = CARDS[id];
   const sp = c.kind === "species" ? SPECIES[c.sp] : null;
-  const kindLabel = c.kind === "species" ? { plant: "Flora", herb: "Grazer", pred: "Hunter", fungi: "Fungus" }[sp.lvl] : c.kind === "weather" ? "Weather" : "Keeper";
+  const kindLabel = t("kinds")[c.kind === "species" ? sp.lvl : c.kind];
   return `<button class="card k-${c.kind} ${extra}" data-id="${id}">
     <span class="cost">${c.cost}</span>
     <span class="kind">${kindLabel}</span>
     <span class="big">${sp ? sp.em : c.em}</span>
-    <span class="title">${c.title}</span>
-    <span class="txt">${c.txt}</span>
+    <span class="title">${cardTitle(id)}</span>
+    <span class="txt">${cardTxt(id)}</span>
     <span class="latin">${sp ? sp.latin : c.latin}</span>
   </button>`;
 }
 
 function render() {
   if (!S) return;
-  $("weekLabel").innerHTML = `Week ${Math.min(S.week, WEEKS)}<small>${season().name} · of ${WEEKS}</small>`;
+  renderBoard();
+  if (S.phase === "draft") showDraft();
+  else if (S.phase === "play") $("overlay").hidden = true;
+}
+const fmt1 = v => nf(Math.round(v * 10) / 10, { maximumFractionDigits: 1 });
+function renderBoard() {
+  if (!S) return;
+  $("weekLabel").innerHTML = t("weekLabel", Math.min(S.week, WEEKS), t("seasons")[seasonIdx()], WEEKS);
   $("hearts").textContent = "🍃".repeat(Math.max(0, S.hearts)) + "·".repeat(Math.max(0, 3 - S.hearts));
-  $("score").textContent = `${S.score} pts`;
-  $("gWater").textContent = S.env.water.toFixed(1).replace(".0", "");
-  $("gLight").textContent = light();
-  $("gSoil").textContent = S.env.soil.toFixed(1).replace(".0", "");
+  $("score").textContent = t("pts", nf(S.score));
+  $("gWater").textContent = fmt1(S.env.water);
+  $("gLight").textContent = nf(light());
+  $("gSoil").textContent = fmt1(S.env.soil);
 
   const rows = ORDER.filter(k => S.everSeen[k] || S.pop[k] > 0 || isUnlocked(k)).map(k => {
     const sp = SPECIES[k], v = S.pop[k], pv = S.prev[k];
@@ -509,56 +721,52 @@ function render() {
     const d = v - pv;
     const arrow = Math.abs(d) < 0.3 ? "" : d > 0 ? `<span class="up">▲</span>` : `<span class="down">▼</span>`;
     return `<div class="row ${cls}"><span class="em">${sp.em}</span>
-      <span class="nm"><span>${sp.name}</span><span class="bar"><span class="band" style="left:${sp.band[0] / max * 100}%;width:${(sp.band[1] - sp.band[0]) / max * 100}%"></span><span class="fill" style="width:${clamp(v / max, 0, 1) * 100}%"></span></span></span>
+      <span class="nm"><span>${spName(k)}</span><span class="bar"><span class="band" style="left:${sp.band[0] / max * 100}%;width:${(sp.band[1] - sp.band[0]) / max * 100}%"></span><span class="fill" style="width:${clamp(v / max, 0, 1) * 100}%"></span></span></span>
       <span class="ct">${arrow} ${v < 0.5 ? "—" : Math.round(v)}</span></div>`;
   });
   $("census").innerHTML = rows.join("");
-  $("log").innerHTML = S.log;
+  $("log").innerHTML = logHTML(S.log);
 
-  $("energy").innerHTML = "Energy " + Array.from({ length: ENERGY }, (_, i) => `<span class="pip ${i < S.energy ? "on" : ""}"></span>`).join("");
-  $("deckinfo").textContent = `deck ${S.draw.length} · used ${S.discard.length}`;
+  $("energy").innerHTML = t("energy") + " " + Array.from({ length: ENERGY }, (_, i) => `<span class="pip ${i < S.energy ? "on" : ""}"></span>`).join("");
+  $("deckinfo").textContent = t("deckInfo", S.draw.length, S.discard.length);
   $("hand").innerHTML = S.hand.map(id => cardHTML(id, canPlay(id) ? "" : "cant")).join("");
   $("endBtn").disabled = S.phase !== "play";
-
-  if (S.phase === "draft") showDraft();
-  else if (S.phase === "play") $("overlay").hidden = true;
 }
 
 let toastTimer;
-function toast(msg) { if (!msg) return; const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1600); }
+function toast(msg) { if (!msg) return; const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1600); }
 
-function openOverlay(html) { $("panel").innerHTML = html; $("overlay").hidden = false; $("overlay").scrollTop = 0; }
+let view = null, lastOver = null; // which overlay is showing, so a language change can redraw it
+function openOverlay(html, name) { view = name || null; $("panel").innerHTML = html; $("overlay").hidden = false; $("overlay").scrollTop = 0; }
 
 function showTitle() {
   const saved = store.get(RUN_KEY, null);
   const shop = ["beetle", "bloom", "spider", "fungi"].map(k => {
     const sp = SPECIES[k], own = isUnlocked(k);
     return `<div class="shop-item"><span class="em">${sp.em}</span>
-      <div><b>${sp.name}</b><div class="d">${unlockBlurb(k)}</div></div>
-      ${own ? `<span class="owned">In your seed bank</span>` : `<button data-unlock="${k}" ${meta.seeds < sp.cost ? "disabled" : ""}>${sp.cost} seeds</button>`}</div>`;
+      <div><b>${spName(k)}</b><div class="d">${unlockBlurb(k)}</div></div>
+      ${own ? `<span class="owned">${t("owned")}</span>` : `<button data-unlock="${k}" ${meta.seeds < sp.cost ? "disabled" : ""}>${t("seeds", nf(sp.cost), sp.cost)}</button>`}</div>`;
   }).join("");
   openOverlay(`
-    <span class="eyebrow">A field station in a jar</span>
+    <div class="panel-top">
+      <span class="eyebrow">${t("titleEyebrow")}</span>
+      <div class="lang" role="group" aria-label="${t("langLabel")}"><button data-lang="en" lang="en" aria-pressed="${lang === "en"}">EN</button><span aria-hidden="true">·</span><button data-lang="es" lang="es" aria-pressed="${lang === "es"}">ES</button></div>
+    </div>
     <h1>Terrarium Cards</h1>
-    <p>Keep a tiny ecosystem alive for <b>four seasons</b> (12 weeks). Each week you get <b>3 energy</b> and a hand of cards: add species, change the weather, or step in as the keeper. Then the jar lives one week on its own.</p>
-    <ol class="how">
-      <li>Every species scores more while its count sits in its <b>green band</b>.</li>
-      <li>Plants feed grazers, grazers feed hunters. Keep all three alive for a bonus.</li>
-      <li>Each extinction costs a leaf 🍃. Lose all three and the jar fails.</li>
-      <li>At the start of each season, pick a new card for your deck.</li>
-    </ol>
+    <p>${t("titleIntro")}</p>
+    <ol class="how">${t("rules").map(r => `<li>${r}</li>`).join("")}</ol>
     <div class="btn-row">
-      ${saved ? `<button class="btn primary" id="resumeBtn">Resume week ${saved.week}</button><button class="btn" id="newBtn">New jar</button>` : `<button class="btn primary" id="newBtn">Plant a new jar</button>`}
+      ${saved ? `<button class="btn primary" id="resumeBtn">${t("resumeWeek", saved.week)}</button><button class="btn" id="newBtn">${t("newJar")}</button>` : `<button class="btn primary" id="newBtn">${t("plantJar")}</button>`}
     </div>
-    <span class="eyebrow">Seed bank · <span class="seeds">${meta.seeds} seeds</span> · best ${meta.best} pts · ${meta.wins}/${meta.runs} jars kept</span>
+    <span class="eyebrow">${t("bankLine", t("seeds", nf(meta.seeds), meta.seeds), nf(meta.best), meta.wins, meta.runs)}</span>
     <div class="shop">${shop}</div>
-    <p>Earn seeds from every run. Unlocked species show up as card choices between seasons.</p>
+    <p>${t("earnNote")}</p>
     <div class="backup">
-      <span class="eyebrow">Save backup</span>
-      <p>Move your seed bank and jar to another phone or browser.</p>
-      <div class="btn-row"><button class="btn small" id="exportBtn">Export save</button><button class="btn small" id="importBtn">Import save</button></div>
+      <span class="eyebrow">${t("backup")}</span>
+      <p>${t("backupNote")}</p>
+      <div class="btn-row"><button class="btn small" id="exportBtn">${t("exportSave")}</button><button class="btn small" id="importBtn">${t("importSave")}</button></div>
     </div>
-  `);
+  `, "title");
 }
 
 // ---------- Save backup ----------
@@ -579,95 +787,96 @@ function exportCode() {
 async function showExport() {
   const code = exportCode();
   openOverlay(`
-    <span class="eyebrow">Save backup</span>
-    <h2>Export save</h2>
-    <p>This code holds your seed bank, unlocked species and any jar in progress. Keep it somewhere safe, then use <b>Import save</b> on the other device.</p>
+    <span class="eyebrow">${t("backup")}</span>
+    <h2>${t("exportSave")}</h2>
+    <p>${t("exportIntro")}</p>
     <p class="note" id="exportNote" role="status"></p>
-    <textarea class="code" id="exportCode" readonly aria-label="Save code" hidden></textarea>
-    <div class="btn-row"><button class="btn small" id="copyCode" hidden>Copy code</button><button class="btn primary" id="toTitle">Back to the seed bank</button></div>
-  `);
+    <textarea class="code" id="exportCode" readonly aria-label="${t("saveCode")}" hidden></textarea>
+    <div class="btn-row"><button class="btn small" id="copyCode" hidden>${t("copyCode")}</button><button class="btn primary" id="toTitle">${t("backToBank")}</button></div>
+  `, "export");
   const note = $("exportNote"), box = $("exportCode");
   box.value = code;
   const say = (msg, cls) => { note.textContent = msg; note.className = "note " + (cls || ""); };
   const reveal = () => { box.hidden = false; $("copyCode").hidden = !(navigator.clipboard && navigator.clipboard.writeText); box.focus(); box.select(); };
   if (navigator.share) {
-    try { await navigator.share({ title: "Terrarium Cards save", text: code }); say("Save shared. You can also copy the code below.", "ok"); reveal(); return; }
-    catch (e) { if (e && e.name === "AbortError") { say("Sharing cancelled. You can copy the code below instead."); reveal(); return; } }
+    try { await navigator.share({ title: t("shareTitle"), text: code }); say(t("shared"), "ok"); reveal(); return; }
+    catch (e) { if (e && e.name === "AbortError") { say(t("shareCancelled")); reveal(); return; } }
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    try { await navigator.clipboard.writeText(code); say("Save code copied to your clipboard.", "ok"); reveal(); return; } catch (e) {}
+    try { await navigator.clipboard.writeText(code); say(t("copied"), "ok"); reveal(); return; } catch (e) {}
   }
-  say("Select the code below and copy it.");
+  say(t("selectCopy"));
   reveal();
 }
 async function copyExport() {
   const box = $("exportCode"), note = $("exportNote");
-  try { await navigator.clipboard.writeText(box.value); note.textContent = "Save code copied to your clipboard."; note.className = "note ok"; }
-  catch (e) { box.focus(); box.select(); note.textContent = "Couldn't reach the clipboard. Select the code and copy it."; note.className = "note bad"; }
+  try { await navigator.clipboard.writeText(box.value); note.textContent = t("copied"); note.className = "note ok"; }
+  catch (e) { box.focus(); box.select(); note.textContent = t("noClipboard"); note.className = "note bad"; }
 }
 function showImport() {
   openOverlay(`
-    <span class="eyebrow">Save backup</span>
-    <h2>Import save</h2>
-    <p>Paste a code from <b>Export save</b>. It replaces the seed bank and jar on this device.</p>
-    <textarea class="code" id="importCode" aria-label="Save code to import" placeholder="Paste your save code here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <span class="eyebrow">${t("backup")}</span>
+    <h2>${t("importSave")}</h2>
+    <p>${t("importIntro")}</p>
+    <textarea class="code" id="importCode" aria-label="${t("importLabel")}" placeholder="${t("importPlaceholder")}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <p class="note" id="importNote" role="status"></p>
-    <div class="btn-row"><button class="btn primary" id="doImport">Restore save</button><button class="btn" id="toTitle">Cancel</button></div>
-  `);
+    <div class="btn-row"><button class="btn primary" id="doImport">${t("restore")}</button><button class="btn" id="toTitle">${t("cancel")}</button></div>
+  `, "import");
 }
 function readImport(code) {
   let obj;
-  try { obj = JSON.parse(fromB64(code.trim())); } catch (e) { throw new Error("That doesn't look like a save code. Check that you copied all of it."); }
-  if (!obj || typeof obj !== "object" || obj.game !== "terrarium-cards") throw new Error("That code isn't a Terrarium Cards save.");
-  if (obj.v !== 1) throw new Error("That save comes from a newer version of the game.");
+  try { obj = JSON.parse(fromB64(code.trim())); } catch (e) { throw new Error(t("errNotCode")); }
+  if (!obj || typeof obj !== "object" || obj.game !== "terrarium-cards") throw new Error(t("errWrongGame"));
+  if (obj.v !== 1) throw new Error(t("errNewer"));
   const data = obj.data;
-  if (!data || typeof data !== "object") throw new Error("That save code is empty.");
+  if (!data || typeof data !== "object") throw new Error(t("errEmpty"));
   const keys = Object.keys(data).filter(k => k.startsWith(SAVE_PREFIX) && typeof data[k] === "string");
-  if (!keys.length) throw new Error("That save code is empty.");
+  if (!keys.length) throw new Error(t("errEmpty"));
   return { obj, keys };
 }
 function doImport() {
   const note = $("importNote"), bad = msg => { note.textContent = msg; note.className = "note bad"; };
   const code = $("importCode").value;
-  if (!code.trim()) return bad("Paste a save code first.");
+  if (!code.trim()) return bad(t("errPasteFirst"));
   let parsed; try { parsed = readImport(code); } catch (e) { return bad(e.message); }
   const { obj, keys } = parsed;
-  let when = ""; try { when = obj.at ? ` from ${new Date(obj.at).toLocaleString()}` : ""; } catch (e) {}
-  if (!confirm(`Restore this save${when}? Your current seed bank and jar on this device will be replaced.`)) return;
+  let when = ""; try { when = obj.at ? t("fromDate", new Date(obj.at).toLocaleString(t("locale"))) : ""; } catch (e) {}
+  if (!confirm(t("confirmRestore", when))) return;
   try {
     saveKeys().forEach(k => localStorage.removeItem(k));
     keys.forEach(k => localStorage.setItem(k, obj.data[k]));
-  } catch (e) { return bad("Couldn't write the save on this device (storage may be full or blocked)."); }
+  } catch (e) { return bad(t("errWrite")); }
   location.reload();
 }
 function unlockBlurb(k) {
-  return { beetle: "Fast-breeding grazer that prefers ferns and violets.", bloom: "A light-loving flower. Thrives in summer.", spider: "Hardy hunter that survives lean weeks.", fungi: "Recycles the dead into rich soil." }[k];
+  return t("blurbs")[k];
 }
 
 function showDraft() {
   openOverlay(`
-    <span class="eyebrow">${season().name} begins</span>
-    <h2>Add one card to your deck</h2>
-    <p>Light this season: <b>${season().light}/10</b>. Water dries out ${season().evap > 1 ? "<b>fast</b>" : season().evap < 0.7 ? "slowly" : "steadily"}.</p>
+    <span class="eyebrow">${t("seasonBegins", seasonIdx())}</span>
+    <h2>${t("draftTitle")}</h2>
+    <p>${t("draftInfo", season().light, season().evap)}</p>
     <div class="choices">${S.draftOpts.map(id => cardHTML(id)).join("")}</div>
-    <div class="btn-row"><button class="btn" id="skipDraft">Skip</button></div>
-  `);
+    <div class="btn-row"><button class="btn" id="skipDraft">${t("skip")}</button></div>
+  `, "draft");
 }
 
 function showOver(won, earned) {
-  const alive = ORDER.filter(k => S.pop[k] >= 0.5).map(k => SPECIES[k].em).join(" ") || "nothing";
+  lastOver = [won, earned];
+  const alive = ORDER.filter(k => S.pop[k] >= 0.5).map(k => SPECIES[k].em).join(" ") || t("nothing");
   openOverlay(`
-    <span class="eyebrow">${won ? "Four seasons kept" : `Jar failed in week ${S.week}`}</span>
-    <h2>${won ? "The jar made it through the year" : "The ecosystem collapsed"}</h2>
+    <span class="eyebrow">${won ? t("overWon") : t("overLost", S.week)}</span>
+    <h2>${won ? t("overWonTitle") : t("overLostTitle")}</h2>
     <div class="summary">
-      <span>Score</span><span>${S.score} pts</span>
-      <span>Still living</span><span>${alive}</span>
-      <span>Seeds earned</span><span class="seeds">+${earned}</span>
-      <span>Seed bank</span><span>${meta.seeds}</span>
+      <span>${t("score")}</span><span>${t("pts", nf(S.score))}</span>
+      <span>${t("stillLiving")}</span><span>${alive}</span>
+      <span>${t("seedsEarned")}</span><span class="seeds">+${nf(earned)}</span>
+      <span>${t("seedBank")}</span><span>${nf(meta.seeds)}</span>
     </div>
-    <p>${won ? "Spend seeds on new species and try for a higher score." : "Tip: watch the arrows. A rising grazer count usually means a plant crash two weeks later."}</p>
-    <div class="btn-row"><button class="btn primary" id="toTitle">Back to the seed bank</button></div>
-  `);
+    <p>${won ? t("tipWon") : t("tipLost")}</p>
+    <div class="btn-row"><button class="btn primary" id="toTitle">${t("backToBank")}</button></div>
+  `, "over");
 }
 
 // ---------- Tank canvas ----------
@@ -776,21 +985,51 @@ $("hand").addEventListener("click", e => {
 $("endBtn").addEventListener("click", endWeek);
 $("menuBtn").addEventListener("click", () => { saveRun(); showTitle(); });
 $("panel").addEventListener("click", e => {
-  const t = e.target.closest("button"); if (!t) return;
-  if (t.id === "newBtn") { newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
-  else if (t.id === "resumeBtn") { S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
-  else if (t.id === "toTitle") showTitle();
-  else if (t.id === "exportBtn") showExport();
-  else if (t.id === "copyCode") copyExport();
-  else if (t.id === "importBtn") showImport();
-  else if (t.id === "doImport") doImport();
-  else if (t.id === "skipDraft") takeDraft(null);
-  else if (t.dataset.unlock) {
-    const k = t.dataset.unlock, c = SPECIES[k].cost;
+  const btn = e.target.closest("button"); if (!btn) return;
+  if (btn.id === "newBtn") { newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
+  else if (btn.id === "resumeBtn") { S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
+  else if (btn.id === "toTitle") showTitle();
+  else if (btn.id === "exportBtn") showExport();
+  else if (btn.id === "copyCode") copyExport();
+  else if (btn.id === "importBtn") showImport();
+  else if (btn.id === "doImport") doImport();
+  else if (btn.id === "skipDraft") takeDraft(null);
+  else if (btn.dataset.lang) setLang(btn.dataset.lang);
+  else if (btn.dataset.unlock) {
+    const k = btn.dataset.unlock, c = SPECIES[k].cost;
     if (meta.seeds >= c) { meta.seeds -= c; meta.unlocked.push(k); store.set(META_KEY, meta); showTitle(); }
-  } else if (t.classList.contains("card") && S && S.phase === "draft") takeDraft(t.dataset.id);
+  } else if (btn.classList.contains("card") && S && S.phase === "draft") takeDraft(btn.dataset.id);
 });
 window.addEventListener("resize", resize);
+
+// ---------- Language switching ----------
+function applyStatic() {
+  document.documentElement.lang = lang;
+  document.title = t("docTitle");
+  const md = document.querySelector('meta[name="description"]'); if (md) md.content = t("metaDesc");
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-a]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.a)); });
+}
+// Redraw everything in place. Export/import screens keep their text box contents, so they are left alone.
+function relang() {
+  applyStatic(); renderBoard();
+  if ($("overlay").hidden) return;
+  if (view === "title") { const y = $("overlay").scrollTop; showTitle(); $("overlay").scrollTop = y; }
+  else if (view === "draft" && S && S.phase === "draft") showDraft();
+  else if (view === "over" && lastOver) showOver(...lastOver);
+}
+function setLang(v) {
+  if ((v !== "es" && v !== "en") || v === lang) return;
+  lang = v;
+  try { localStorage.setItem(LANG_KEY, v); } catch (e) {}
+  relang();
+  const b = document.querySelector(`.lang button[data-lang="${v}"]`); if (b) b.focus();
+}
+window.addEventListener("storage", e => {
+  if (e.key !== LANG_KEY && e.key !== null) return;
+  const v = detectLang(); if (v !== lang) { lang = v; relang(); }
+});
+applyStatic();
 
 function start(hot) {
   if (hot && hot.S) { S = hot.S; meta = hot.meta || meta; }
