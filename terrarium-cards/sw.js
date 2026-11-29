@@ -1,5 +1,5 @@
-// Cache-first service worker so the game plays offline once installed.
-const CACHE = "terrarium-cards-v1";
+// Network-first for pages (so new deploys show up), cache-first for assets; plays offline once installed.
+const CACHE = "terrarium-cards-v2";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -10,6 +10,14 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  // Pages: network-first so new deploys show up; fall back to cache offline.
+  if (e.request.mode === "navigate") {
+    e.respondWith(fetch(e.request).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put("index.html", copy)); }
+      return res;
+    }).catch(() => caches.match("index.html")));
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
       // Also cache Google Fonts so the type survives offline.
