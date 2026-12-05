@@ -2,9 +2,9 @@
 // (more specific) worker this one also sees the games' requests. It only ever answers for the
 // shelf page and the shelf's own files; everything else passes straight through to the network
 // untouched, so the games' own workers and caches stay in charge of the games.
-const CACHE = "pocket-shelf-v2";
+const CACHE = "pocket-shelf-v3";
 const SHELF_FILES = ["./", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
-  "lantern-deep/icon-192.png", "terrarium-cards/icon-192.png"];
+  "lantern-deep/icon-192.png", "terrarium-cards/icon-192.png", "shotgun/icon-192.png"];
 const ROOT = new URL("./", self.location).href;
 const isShelfPage = url => url === ROOT || url === ROOT + "index.html";
 const OWN = new Set(SHELF_FILES.map(f => new URL(f, self.location).href).concat(ROOT + "index.html"));
