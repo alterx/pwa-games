@@ -85,7 +85,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 /* speed limits */
 .limits{display:flex;gap:10px;justify-content:space-between}
 .lim{flex:1;max-width:84px;aspect-ratio:4/5;padding:6px;border-radius:8px;outline-width:2.5px;transition:filter .2s}
-.lim small{font-size:12px;line-height:1.05}.lim b{font-size:32px;line-height:1;margin-top:4px}
+.lim small{font-size:10px;line-height:1.05;letter-spacing:-.01em}
+.step .dash{margin-top:22px}.lim b{font-size:32px;line-height:1;margin-top:4px}
 /* dashboard */
 .dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;padding:10px;border-radius:16px;background:linear-gradient(#2e2f33,#1b1c1f);box-shadow:inset 0 1px 0 #ffffff14,0 6px 14px #0006}
 .db{display:grid;justify-items:center;gap:6px;padding:12px 4px 10px;border-radius:10px;background:linear-gradient(#36373c,#26272a);box-shadow:inset 0 -2px 0 #0008,inset 0 1px 0 #ffffff12;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#cfcbc0;min-height:64px}
@@ -176,6 +177,14 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .langsw{display:flex;justify-content:flex-start;gap:6px;height:30px;margin-bottom:12px}
 .langsw button{padding:4px 10px;border-radius:5px;background:#f4f2ea;color:#22305e;font-weight:900;font-size:13px;letter-spacing:.06em;opacity:.4;min-width:44px}
 .langsw button[aria-pressed=true]{opacity:1;box-shadow:0 3px 0 #0007}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:22px 0 4px}
+.steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 4px 6px;border-radius:8px;background:var(--grn);color:#fff;font-weight:800;font-size:14px;outline:2px solid #fff;outline-offset:-4px;min-height:44px;filter:grayscale(1) brightness(.45);transition:filter .2s}
+.steps button b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--grn);font-size:14px;flex:none}
+.steps button span{font-size:13px;line-height:1.1}
+.steps button.done{filter:grayscale(.4) brightness(.8)}.steps button[aria-current=step]{filter:none;box-shadow:0 4px 0 #0007}
+.step{display:none}.step.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateX(16px)}}
+.modes .mode{min-height:220px}
 @media(max-width:370px){.wrap{padding-inline:18px}.limits{gap:6px}.lim b{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -193,6 +202,13 @@ button{cursor:pointer;border:0;background:none;padding:0}
     <div class="posts" aria-hidden="true"><i></i><i></i></div>
   </header>
 
+  <nav class="steps" id="steps">
+    <button data-s="1"><b>1</b><span data-t="st1">Riders</span></button>
+    <button data-s="2"><b>2</b><span data-t="st2">The phone</span></button>
+    <button data-s="3"><b>3</b><span data-t="st3">Route</span></button>
+  </nav>
+
+  <section class="step" data-step="1">
   <h2 class="paint" data-t="riders">Riders</h2>
   <div class="riders">
     <div class="rider"><label class="plate"><span class="st" data-t="seat1">Rider one</span><input id="p0" maxlength="10" data-a="seat1" autocomplete="off"><span class="tg" data-t="tap">tap to rename</span></label><span class="role" id="r0"></span><div class="odo" id="s0"></div></div>
@@ -201,6 +217,10 @@ button{cursor:pointer;border:0;background:none;padding:0}
   </div>
   <button class="reset" id="resetScores" data-t="reset">Reset the odometers</button>
 
+  <p class="hint" id="installHint" data-t="install"></p>
+  </section>
+
+  <section class="step" data-step="2">
   <h2 class="paint" data-t="holds">Who holds the phone</h2>
   <div class="modes">
     <button class="mode sg blu" data-mode="giver">
@@ -211,23 +231,23 @@ button{cursor:pointer;border:0;background:none;padding:0}
       <b data-t="foreT">Forehead</b><span data-t="foreD">The classic. Guesser holds it up; tilt down to score, up to pass.</span></button>
   </div>
 
+  </section>
+
+  <section class="step" data-step="3">
   <h2 class="paint" data-t="route">Pick your route</h2>
   <p class="note" data-t="mix">Mix as many decks as you like.</p>
   <div class="decks" id="decks"></div>
 
   <h2 class="paint" data-t="length">Round length</h2>
   <div class="limits" id="times"></div>
-  <p class="note" style="margin:10px 0 0" data-t="secs">Seconds per round.</p>
 
-  <h2 class="paint" data-t="dash">Dashboard</h2>
   <div class="dash">
     <button class="db" role="switch" data-k="sound"><i></i><span data-t="sound">Sound</span></button>
     <button class="db" role="switch" data-k="voice"><i></i><span data-t="voice">Voice</span></button>
     <button class="db" role="switch" data-k="vib"><i></i><span data-t="buzz">Buzz</span></button>
     <button class="db" role="switch" data-k="flip" id="flipRow"><i></i><span data-t="flip">Flip tilt</span></button>
   </div>
-  <p class="dashnote"><span data-t="dashNote"></span><span id="flipNote" data-t="flipNote"></span></p>
-  <p class="hint" id="installHint" data-t="install"></p>
+  </section>
 </main>
 <div class="dock"><button class="go sg grn" id="go"></button></div>
 
@@ -303,11 +323,11 @@ function detectLang(){
 let lang=detectLang();
 const STR={
 en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',seat1:'Rider one',seat2:'Rider two',tap:'tap to rename',swap:'Swap who gives clues',reset:'Reset the odometers',
-  holds:'Who holds the phone',passT:'Passenger',passD:'Reads the word, gives clues, taps or swipes. The driver just guesses.',foreT:'Forehead',foreD:'The classic. Guesser holds it up; tilt down to score, up to pass.',
-  route:'Pick your route',mix:'Mix as many decks as you like.',length:'Round length',secs:'Seconds per round.',dash:'Dashboard',sound:'Sound',voice:'Voice',buzz:'Buzz',flip:'Flip tilt',
+  holds:'Who holds the phone',passT:'Passenger',passD:'Reads and gives clues. The driver guesses.',foreT:'Forehead',foreD:'The classic: the guesser wears it.',
+  route:'Pick your route',mix:'Pick one or several.',st1:'Riders',st2:'The phone',st3:'Route',nextStep:'Next',nextS:['','Who holds the phone?','Pick your route'],length:'Round length',secs:'Seconds per round.',dash:'Dashboard',sound:'Sound',voice:'Voice',buzz:'Buzz',flip:'Flip tilt',
   dashNote:'Sound beeps on every answer and the last five seconds. Voice says “Go” and reads out the score, so the driver never has to look. Buzz vibrates on Android.',
   flipNote:' Flip tilt swaps up and down if they feel backwards.',
-  install:'Install it: Safari → Share → Add to Home Screen. Chrome → ⋮ → Install app. Works offline after the first visit.',
+  install:'To install: Share → Add to Home Screen.',
   back:'← Back',readyB:'Ready',readyS:'Start the lights',pause:'Pause',pass:'Pass',got:'Got it',swipeL:'or swipe ←',swipeR:'or swipe →',
   restT:'Rest area',restD:'Word hidden, clock stopped.',resumeB:'Back on the road',resumeS:'Resume the round',endNow:'End round now',
   rTag:'FUEL · SNACKS · GUESSES',total:'TOTAL',rFoot:'TAP A LINE TO FIX A MISTAKE<br>THANK YOU · DRIVE SAFE',toHome:'Back to menu',
@@ -316,16 +336,16 @@ en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Rid
   onRoute:'● On route',nWords:n=>`${n} words`,ownSign:'+ Your own',ownT:'Cardboard sign',ownS:'Write your words',limit:'Speed<br>limit',secsA:t=>`${t} seconds`,
   resetT:o=>`Odometers reset (were ${o})`,holdTip:'Press and hold a cardboard sign later to edit it',needWords:'Give it a name and at least 3 words',saved:(n,c)=>`Saved “${n}” · ${c} words`,deleted:n=>`Deleted “${n}”`,
   noMotion:'No motion access: tap left/right instead',noTilt:'Tilt unavailable here: tap left/right instead',
-  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> rides shotgun</h3><p>Hold the phone, describe the word without saying it. <span class="hl">${q}</span> keeps their eyes on the road and guesses out loud.</p><p>Got it → tap green or swipe right. Stuck → tap red or swipe left.</p>`,
-  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> wears the phone</h3><p>Forehead, screen facing out, sideways. <span class="hl">${g}</span> gives the clues.</p><p>Tilt down when you get it, tilt up to pass. Tapping the right or left half works too.</p>`,
+  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> gives clues</h3><p><span class="hl">${q}</span> guesses with eyes on the road.</p><p>Green or → when they get it · Red or ← to pass</p>`,
+  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> wears the phone</h3><p><span class="hl">${g}</span> gives the clues.</p><p>Tilt down when you get it · up to pass</p>`,
   count:['Ready','Set','Go!'],sayGo:'Go!',sayEnd:n=>`Time! ${n} ${n===1?'word':'words'}.`,voiceLang:'en-US',locale:'en-US',
   round:'ROUND',clues:'CLUES',guesses:'GUESSES',words:'WORDS',pointsTo:(n,q)=>`${n===1?'POINT':'POINTS'} TO ${q}`,buzzer:'on screen at the buzzer',none:'NO WORDS THIS ROUND',next:'Next round'},
 es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',seat1:'Asiento uno',seat2:'Asiento dos',tap:'toca para cambiar',swap:'Cambiar quién da pistas',reset:'Reiniciar los odómetros',
-  holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee la palabra, da pistas y toca o desliza. Quien maneja solo adivina.',foreT:'Frente',foreD:'El clásico. Quien adivina lo sostiene; inclina abajo para acertar, arriba para pasar.',
-  route:'Elige tu ruta',mix:'Mezcla todos los mazos que quieras.',length:'Duración',secs:'Segundos por ronda.',dash:'Tablero',sound:'Sonido',voice:'Voz',buzz:'Vibrar',flip:'Invertir',
+  holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee y da pistas. Quien maneja adivina.',foreT:'Frente',foreD:'El clásico: en la frente de quien adivina.',
+  route:'Elige tu ruta',mix:'Uno o varios.',st1:'Jugadores',st2:'El cel',st3:'Ruta',nextStep:'Siguiente',nextS:['','¿Quién lleva el cel?','Elige tu ruta'],length:'Duración',secs:'Segundos por ronda.',dash:'Tablero',sound:'Sonido',voice:'Voz',buzz:'Vibrar',flip:'Invertir',
   dashNote:'Sonido: pitidos en cada respuesta y en los últimos cinco segundos. Voz: dice “¡Ya!” y lee el puntaje, para que quien maneja nunca tenga que mirar. Vibrar funciona en Android.',
   flipNote:' Invertir cambia arriba y abajo si se sienten al revés.',
-  install:'Instálalo: Safari → Compartir → Agregar a inicio. Chrome → ⋮ → Instalar app. Funciona sin conexión después de la primera visita.',
+  install:'Para instalarlo: Compartir → Agregar a inicio.',
   back:'← Volver',readyB:'Listos',readyS:'Encender el semáforo',pause:'Pausa',pass:'Paso',got:'¡Correcto!',swipeL:'o desliza ←',swipeR:'o desliza →',
   restT:'Área de descanso',restD:'Palabra oculta, reloj detenido.',resumeB:'De vuelta al camino',resumeS:'Seguir con la ronda',endNow:'Terminar la ronda',
   rTag:'GASOLINA · SNACKS · ADIVINANZAS',total:'TOTAL',rFoot:'TOCA UNA LÍNEA PARA CORREGIR<br>GRACIAS · MANEJE CON CUIDADO',toHome:'Volver al menú',
@@ -334,8 +354,8 @@ es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'J
   onRoute:'● En ruta',nWords:n=>`${n} palabras`,ownSign:'+ El tuyo',ownT:'Cartel de cartón',ownS:'Escribe tus palabras',limit:'Velocidad<br>máxima',secsA:t=>`${t} segundos`,
   resetT:o=>`Odómetros reiniciados (estaban ${o})`,holdTip:'Mantén presionado un cartel de cartón para editarlo',needWords:'Ponle nombre y al menos 3 palabras',saved:(n,c)=>`Guardado “${n}” · ${c} palabras`,deleted:n=>`Borrado “${n}”`,
   noMotion:'Sin acceso al movimiento: toca izquierda/derecha',noTilt:'Inclinación no disponible: toca izquierda/derecha',
-  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> va de copiloto</h3><p>Sostiene el teléfono y describe la palabra sin decirla. <span class="hl">${q}</span> mantiene los ojos en la carretera y adivina en voz alta.</p><p>¿Acertó? Toca verde o desliza a la derecha. ¿Atascados? Toca rojo o desliza a la izquierda.</p>`,
-  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> se pone el teléfono en la frente</h3><p>Pantalla hacia afuera, de lado. <span class="hl">${g}</span> da las pistas.</p><p>Inclina hacia abajo cuando aciertes y hacia arriba para pasar. También puedes tocar la mitad derecha o izquierda.</p>`,
+  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> da pistas</h3><p><span class="hl">${q}</span> adivina sin quitar los ojos de la carretera.</p><p>Verde o → si acierta · Rojo o ← para pasar</p>`,
+  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> se lo pone en la frente</h3><p><span class="hl">${g}</span> da las pistas.</p><p>Inclina abajo si aciertas · arriba para pasar</p>`,
   count:['Preparados','Listos','¡Ya!'],sayGo:'¡Ya!',sayEnd:n=>`¡Tiempo! ${n} ${n===1?'palabra':'palabras'}.`,voiceLang:'es-MX',locale:'es-419',
   round:'RONDA',clues:'PISTAS',guesses:'ADIVINA',words:'PALABRAS',pointsTo:(n,q)=>`${n===1?'PUNTO':'PUNTOS'} PARA ${q}`,buzzer:'en pantalla al final',none:'SIN PALABRAS EN ESTA RONDA',next:'Siguiente ronda'}
 };
@@ -376,9 +396,17 @@ function signHTML(d){
 }
 
 /* ---------- home ---------- */
+let step=1;
+function setStep(n){
+  step=Math.max(1,Math.min(3,n));
+  document.querySelectorAll('.step').forEach(el=>el.classList.toggle('on',+el.dataset.step===step));
+  document.querySelectorAll('#steps button').forEach(b=>{const k=+b.dataset.s;b.classList.toggle('done',k<step);if(k===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+  roles();scrollTo(0,0);
+}
 function roles(){
   const T=L();
   [0,1].forEach(i=>{const r=$('r'+i),c=i===S.giver;r.className='role '+(c?'clue':'guess');r.textContent=c?T.clue:T.guess});
+  if(step<3){$('go').disabled=false;$('go').innerHTML=`<b>${T.nextStep}</b><small>${T.nextS[step]}</small>${ARROW}`;return}
   $('go').disabled=!S.decks.length;
   $('go').innerHTML=S.decks.length?`<b>${T.goB}</b><small>${esc(T.goS(nm(S.giver),nm(1-S.giver)))}</small>${ARROW}`:`<b>${T.noRoute}</b><small>${T.noRouteS}</small>`;
 }
@@ -392,7 +420,7 @@ function renderHome(){
     +`<button class="deck" id="addDeck"><div class="sgw"><div class="sg board new">${T.ownSign}</div></div><span class="dl">${T.ownT}<em>${T.ownS}</em></span></button>`;
   $('times').innerHTML=TIMES.map(t=>`<button class="lim sg wht" data-t2="${t}" aria-pressed="${S.time===t}" aria-label="${T.secsA(t)}"><small>${T.limit}</small><b>${t}</b></button>`).join('');
   document.querySelectorAll('.db').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
-  $('flipRow').style.display=$('flipNote').style.display=S.mode==='forehead'?'':'none';
+  $('flipRow').style.display=S.mode==='forehead'?'':'none';
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('installHint').style.display='none';
 }
 function setLang(v){if(v!=='es'&&v!=='en')return;lang=v;try{localStorage.setItem(LANG_KEY,v)}catch(e){}applyLang();renderHome()}
@@ -401,7 +429,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 [0,1].forEach(i=>$('p'+i).addEventListener('input',e=>{S.p[i].n=e.target.value.trim();save();roles()}));
 $('swap').onclick=()=>{S.giver=1-S.giver;save();roles()};
 $('resetScores').onclick=()=>{if(S.p[0].s||S.p[1].s){const old=S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.rounds=0;save();renderHome();toast(L().resetT(old.join('–')))}};
-document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();renderHome()});
+document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();renderHome();clearTimeout(setStep.h);setStep.h=setTimeout(()=>{if(step===2)setStep(3)},350)});
+$('steps').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setStep(+b.dataset.s)};
 $('times').onclick=e=>{const b=e.target.closest('button');if(b){S.time=+b.dataset.t2;save();renderHome()}};
 document.querySelectorAll('.db').forEach(b=>b.onclick=()=>{S[b.dataset.k]=!S[b.dataset.k];save();b.setAttribute('aria-checked',!!S[b.dataset.k])});
 let pressT,longFired;
@@ -450,11 +479,12 @@ function buildQueue(){
   return shuffle(q);
 }
 const lights=n=>['r','a','g'].forEach((c,i)=>document.querySelector('#tl .'+c).classList.toggle('on',i===n));
-$('go').onclick=()=>{audio();const T=L();
+$('go').onclick=()=>{if(step<3)return setStep(step+1);ready()};
+function ready(){audio();const T=L();
   const g=esc(nm(S.giver)),q=esc(nm(1-S.giver));
   $('readyBody').innerHTML=S.mode==='giver'?T.readyGiver(g,q):T.readyFore(g,q);
   lights(-1);$('readyGo').disabled=false;show('ready');
-};
+}
 $('readyBack').onclick=()=>{clearInterval(cdTimer);show(null)};
 $('readyGo').onclick=async()=>{audio();const T=L();
   if(S.mode==='forehead'&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
@@ -543,11 +573,12 @@ function renderResults(){
 }
 $('rList').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=R.res[b.dataset.i];r.ok=!r.ok;renderResults()};
 function commit(){if(!R||R.done)return;R.done=1;S.p[1-R.giver].s+=R.res.filter(r=>r.ok).length;S.rounds=(S.rounds||0)+1;S.giver=1-R.giver;save()}
-$('nextRound').onclick=()=>{commit();renderHome();$('go').click()};
-$('toHome').onclick=()=>{commit();show(null);renderHome()};
+$('nextRound').onclick=()=>{commit();renderHome();ready()};
+$('toHome').onclick=()=>{commit();show(null);renderHome();setStep(1)};
 
 applyLang();
 renderHome();
+setStep(1);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
