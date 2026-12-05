@@ -102,7 +102,7 @@ header h1 { padding-right: 76px; }
       <img src="shotgun/icon-192.png" alt="" width="88" height="88">
       <div>
         <h2>Shotgun</h2>
-        <p data-t="sgDesc">A guessing game for the car. The passenger holds the phone and gives clues; the driver just guesses out loud.</p>
+        <p data-t="sgDesc">A guessing game for the car, in English and Spanish. The passenger holds the phone and gives clues; the driver just guesses out loud.</p>
         <div class="tags"><span data-t="sgTag1">party</span><span data-t="sgTag2">2 players</span><span data-t="sgTag3">road trips</span></div>
       </div>
       <div class="prog" id="progShotgun" hidden></div>
@@ -156,9 +156,10 @@ const STR = {
     bestPts: n => `best <b>${n}</b> pts`,
     jarsKept: (w, r) => `<b>${w}/${r}</b> jars kept`,
     seeds: (n, raw) => `<b>${n}</b> ${raw === 1 ? "seed" : "seeds"}`,
-    sgDesc: "A guessing game for the car. The passenger holds the phone and gives clues; the driver just guesses out loud.",
+    sgDesc: "A guessing game for the car, in English and Spanish. The passenger holds the phone and gives clues; the driver just guesses out loud.",
     sgTag1: "party", sgTag2: "2 players", sgTag3: "road trips",
     rounds: n => `${n} ${n === 1 ? "round" : "rounds"} played`,
+    seat: i => `Rider ${i}`,
   },
   es: {
     locale: "es-419",
@@ -191,9 +192,10 @@ const STR = {
     bestPts: n => `mejor <b>${n}</b> pts`,
     jarsKept: (w, r) => `<b>${w}/${r}</b> frascos salvados`,
     seeds: (n, raw) => `<b>${n}</b> ${raw === 1 ? "semilla" : "semillas"}`,
-    sgDesc: "Un juego de adivinanzas para el carro. Quien va de copiloto sostiene el teléfono y da pistas; quien maneja adivina en voz alta.",
+    sgDesc: "Un juego de adivinanzas para el carro, en español e inglés. Quien va de copiloto sostiene el teléfono y da pistas; quien maneja adivina en voz alta.",
     sgTag1: "fiesta", sgTag2: "2 jugadores", sgTag3: "viajes en carro",
     rounds: n => `${n} ${n === 1 ? "ronda jugada" : "rondas jugadas"}`,
+    seat: i => `Asiento ${i}`,
   },
 };
 const T = () => STR[lang];
@@ -268,7 +270,7 @@ function terrariumLines() {
 function shotgunLines() {
   const L = T(), st = readJSON("shotgun.v1");
   if (!st || typeof st !== "object" || !Array.isArray(st.p) || st.p.length < 2) return [];
-  const p = st.p.slice(0, 2).map((x, i) => ({ n: x && x.n ? String(x.n) : `${i + 1}`, s: num(x && x.s) }));
+  const p = st.p.slice(0, 2).map((x, i) => ({ n: x && x.n ? String(x.n) : L.seat(i + 1), s: num(x && x.s) }));
   if (!num(st.rounds) && !p[0].s && !p[1].s) return [];
   return [`<span class="now">${esc(p[0].n)} ${fmt(p[0].s)} – ${fmt(p[1].s)} ${esc(p[1].n)}</span>`,
     num(st.rounds) ? `<span class="rec">${L.rounds(num(st.rounds))}</span>` : ""].filter(Boolean);

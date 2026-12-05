@@ -173,6 +173,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .btn.del{color:var(--red);background:none}
 .toast{position:fixed;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);background:var(--yel);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20;max-width:90vw;box-shadow:0 4px 0 #0006}
 .toast.on{opacity:1}
+.langsw{display:flex;justify-content:flex-start;gap:6px;height:30px;margin-bottom:12px}
+.langsw button{padding:4px 10px;border-radius:5px;background:#f4f2ea;color:#22305e;font-weight:900;font-size:13px;letter-spacing:.06em;opacity:.4;min-width:44px}
+.langsw button[aria-pressed=true]{opacity:1;box-shadow:0 3px 0 #0007}
 @media(max-width:370px){.wrap{padding-inline:18px}.limits{gap:6px}.lim b{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -180,59 +183,59 @@ button{cursor:pointer;border:0;background:none;padding:0}
 <body>
 <main class="wrap" id="home">
   <header>
-    <div style="height:24px"></div>
+    <div class="langsw" role="group" aria-label="Language / Idioma"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="es" lang="es">ES</button></div>
     <div class="guide sg grn">
-      <span class="tab sg grn">EXIT 1</span>
+      <span class="tab sg grn" data-t="exit">EXIT 1</span>
       <h1>Shotgun</h1>
-      <p>The guessing game for the passenger seat</p>
+      <p data-t="tagline">The guessing game for the passenger seat</p>
       <svg class="arrow" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg>
     </div>
     <div class="posts" aria-hidden="true"><i></i><i></i></div>
   </header>
 
-  <h2 class="paint">Riders</h2>
+  <h2 class="paint" data-t="riders">Riders</h2>
   <div class="riders">
-    <div class="rider"><label class="plate"><span class="st">Rider one</span><input id="p0" maxlength="10" aria-label="Rider one name" autocomplete="off"><span class="tg">tap to rename</span></label><span class="role" id="r0"></span><div class="odo" id="s0" aria-label="Rider one points"></div></div>
-    <button class="swap" id="swap" aria-label="Swap who gives clues"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ebe7db" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
-    <div class="rider"><label class="plate"><span class="st">Rider two</span><input id="p1" maxlength="10" aria-label="Rider two name" autocomplete="off"><span class="tg">tap to rename</span></label><span class="role" id="r1"></span><div class="odo" id="s1" aria-label="Rider two points"></div></div>
+    <div class="rider"><label class="plate"><span class="st" data-t="seat1">Rider one</span><input id="p0" maxlength="10" data-a="seat1" autocomplete="off"><span class="tg" data-t="tap">tap to rename</span></label><span class="role" id="r0"></span><div class="odo" id="s0"></div></div>
+    <button class="swap" id="swap" data-a="swap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ebe7db" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
+    <div class="rider"><label class="plate"><span class="st" data-t="seat2">Rider two</span><input id="p1" maxlength="10" data-a="seat2" autocomplete="off"><span class="tg" data-t="tap">tap to rename</span></label><span class="role" id="r1"></span><div class="odo" id="s1"></div></div>
   </div>
-  <button class="reset" id="resetScores">Reset the odometers</button>
+  <button class="reset" id="resetScores" data-t="reset">Reset the odometers</button>
 
-  <h2 class="paint">Who holds the phone</h2>
+  <h2 class="paint" data-t="holds">Who holds the phone</h2>
   <div class="modes">
     <button class="mode sg blu" data-mode="giver">
       <svg viewBox="0 0 64 72" aria-hidden="true"><rect x="8" y="3" width="48" height="66" rx="15" fill="none" stroke="#fff" stroke-width="4"/><path d="M14 22h36" stroke="#fff" stroke-width="3"/><rect x="15" y="30" width="14" height="14" rx="3" fill="#fff" opacity=".45"/><circle cx="22" cy="25" r="0"/><rect x="35" y="30" width="14" height="14" rx="3" fill="#f6c418"/><rect x="15" y="50" width="14" height="12" rx="3" fill="#fff" opacity=".45"/><rect x="35" y="50" width="14" height="12" rx="3" fill="#fff" opacity=".45"/><rect x="38" y="15" width="8" height="12" rx="2" fill="#f6c418" stroke="#1c4f9d" stroke-width="1.5"/></svg>
-      <b>Passenger</b><span>Reads the word, gives clues, taps or swipes. The driver just guesses.</span></button>
+      <b data-t="passT">Passenger</b><span data-t="passD">Reads the word, gives clues, taps or swipes. The driver just guesses.</span></button>
     <button class="mode sg blu" data-mode="forehead">
       <svg viewBox="0 0 64 72" aria-hidden="true"><circle cx="32" cy="42" r="20" fill="none" stroke="#fff" stroke-width="4"/><path d="M22 66c2-4 18-4 20 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="17" y="6" width="30" height="18" rx="3" fill="#f6c418" stroke="#1c4f9d" stroke-width="1.5"/><path d="M26 24v6M38 24v6" stroke="#fff" stroke-width="3"/></svg>
-      <b>Forehead</b><span>The classic. Guesser holds it up; tilt down to score, up to pass.</span></button>
+      <b data-t="foreT">Forehead</b><span data-t="foreD">The classic. Guesser holds it up; tilt down to score, up to pass.</span></button>
   </div>
 
-  <h2 class="paint">Pick your route</h2>
-  <p class="note">Mix as many decks as you like.</p>
+  <h2 class="paint" data-t="route">Pick your route</h2>
+  <p class="note" data-t="mix">Mix as many decks as you like.</p>
   <div class="decks" id="decks"></div>
 
-  <h2 class="paint">Round length</h2>
+  <h2 class="paint" data-t="length">Round length</h2>
   <div class="limits" id="times"></div>
-  <p class="note" style="margin:10px 0 0">Seconds per round.</p>
+  <p class="note" style="margin:10px 0 0" data-t="secs">Seconds per round.</p>
 
-  <h2 class="paint">Dashboard</h2>
+  <h2 class="paint" data-t="dash">Dashboard</h2>
   <div class="dash">
-    <button class="db" role="switch" data-k="sound"><i></i>Sound</button>
-    <button class="db" role="switch" data-k="voice"><i></i>Voice</button>
-    <button class="db" role="switch" data-k="vib"><i></i>Buzz</button>
-    <button class="db" role="switch" data-k="flip" id="flipRow"><i></i>Flip tilt</button>
+    <button class="db" role="switch" data-k="sound"><i></i><span data-t="sound">Sound</span></button>
+    <button class="db" role="switch" data-k="voice"><i></i><span data-t="voice">Voice</span></button>
+    <button class="db" role="switch" data-k="vib"><i></i><span data-t="buzz">Buzz</span></button>
+    <button class="db" role="switch" data-k="flip" id="flipRow"><i></i><span data-t="flip">Flip tilt</span></button>
   </div>
-  <p class="dashnote">Sound beeps on every answer and the last five seconds. Voice says “Go” and reads out the score, so the driver never has to look. Buzz vibrates on Android.<span id="flipNote"> Flip tilt swaps up and down if they feel backwards.</span></p>
-  <p class="hint" id="installHint">Install it: Safari → Share → Add to Home Screen. Chrome → ⋮ → Install app. Works offline after the first visit.</p>
+  <p class="dashnote"><span data-t="dashNote"></span><span id="flipNote" data-t="flipNote"></span></p>
+  <p class="hint" id="installHint" data-t="install"></p>
 </main>
 <div class="dock"><button class="go sg grn" id="go"></button></div>
 
 <!-- ready / countdown -->
 <section class="layer" id="ready">
-  <div class="top"><button class="ghost" id="readyBack" style="width:auto;margin:0" aria-label="Back to menu">← Back</button></div>
+  <div class="top"><button class="ghost" id="readyBack" style="width:auto;margin:0" data-t="back">← Back</button></div>
   <div class="center"><div class="tl" id="tl"><i class="r"></i><i class="a"></i><i class="g"></i></div><div id="readyBody"></div></div>
-  <button class="go sg grn" id="readyGo"><b>Ready</b><small>Start the lights</small><svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg></button>
+  <button class="go sg grn" id="readyGo"><b data-t="readyB">Ready</b><small data-t="readyS">Start the lights</small><svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg></button>
 </section>
 
 <!-- play -->
@@ -241,97 +244,165 @@ button{cursor:pointer;border:0;background:none;padding:0}
     <span class="clock" id="t">60</span>
     <div class="road" id="bar"><svg class="car" id="car" viewBox="0 0 38 22" aria-hidden="true"><rect x="2" y="3" width="34" height="16" rx="6" fill="#f6c418"/><rect x="20" y="6" width="9" height="10" rx="2" fill="#2b3340"/><rect x="7" y="6" width="7" height="10" rx="2" fill="#2b3340"/><rect x="33" y="5" width="3" height="4" rx="1" fill="#fff"/><rect x="33" y="13" width="3" height="4" rx="1" fill="#fff"/></svg></div>
     <span class="got-n" id="cnt">0</span>
-    <button class="psign sg blu" id="pause" aria-label="Pause">P</button>
+    <button class="psign sg blu" id="pause" data-a="pause">P</button>
   </div>
   <div class="stage" id="stage">
     <div class="post" id="post"><div class="plaque sg yel" id="deckName"></div><div class="sign sg yel" id="sign"><div class="w" id="word"></div></div></div>
-    <div class="tap"><button aria-label="Pass" data-a="0"></button><button aria-label="Got it" data-a="1"></button></div>
+    <div class="tap"><button data-a="pass" data-v="0"></button><button data-a="got" data-v="1"></button></div>
   </div>
-  <div class="acts"><button class="sg redd" id="bPass">Pass<small>or swipe ←</small></button><button class="sg grn" id="bGot">Got it<small>or swipe →</small></button></div>
+  <div class="acts"><button class="sg redd" id="bPass"><span data-t="pass">Pass</span><small data-t="swipeL">or swipe ←</small></button><button class="sg grn" id="bGot"><span data-t="got">Got it</span><small data-t="swipeR">or swipe →</small></button></div>
   <div class="flash" id="flash"></div>
 </section>
 
 <!-- paused -->
 <section class="layer" id="paused" style="z-index:6">
-  <div class="center"><div class="rest sg blu"><span class="p">P</span><b>Rest area</b><small>Word hidden, clock stopped.</small></div></div>
-  <div class="foot"><button class="go sg grn" id="resume"><b>Back on the road</b><small>Resume the round</small><svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg></button><button class="ghost" id="endNow">End round now</button></div>
+  <div class="center"><div class="rest sg blu"><span class="p">P</span><b data-t="restT">Rest area</b><small data-t="restD">Word hidden, clock stopped.</small></div></div>
+  <div class="foot"><button class="go sg grn" id="resume"><b data-t="resumeB">Back on the road</b><small data-t="resumeS">Resume the round</small><svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg></button><button class="ghost" id="endNow" data-t="endNow">End round now</button></div>
 </section>
 
 <!-- results -->
 <section class="layer" id="results">
   <div class="res"><div class="receipt">
-    <div class="c"><h3>SHOTGUN</h3><div>FUEL · SNACKS · GUESSES</div></div>
+    <div class="c"><h3>SHOTGUN</h3><div data-t="rTag">FUEL · SNACKS · GUESSES</div></div>
     <div class="rule"></div>
     <div id="rMeta"></div>
     <div class="rule"></div>
     <div id="rList"></div>
     <div class="rule"></div>
-    <div class="total"><span>TOTAL</span><span id="rScore">0</span></div>
+    <div class="total"><span data-t="total">TOTAL</span><span id="rScore">0</span></div>
     <div id="rTitle" style="text-align:right"></div>
     <div class="rule"></div>
-    <div class="c">TAP A LINE TO FIX A MISTAKE<br>THANK YOU · DRIVE SAFE</div>
+    <div class="c" data-h="rFoot"></div>
   </div></div>
-  <div class="foot"><button class="go sg grn" id="nextRound"></button><button class="ghost" id="toHome">Back to menu</button></div>
+  <div class="foot"><button class="go sg grn" id="nextRound"></button><button class="ghost" id="toHome" data-t="toHome">Back to menu</button></div>
 </section>
 
 <!-- custom deck editor -->
 <div class="modal" id="editor"><form class="sheet" id="edForm">
   <h3 id="edTitle">Make your own sign</h3>
-  <p>One word or phrase per line. Inside jokes welcome.</p>
-  <input id="edName" placeholder="Deck name, e.g. Our trips" maxlength="24" required>
-  <textarea id="edWords" placeholder="Tapas&#10;Grandma's lasagna&#10;That hotel in Lisbon"></textarea>
-  <div class="row"><button type="button" class="btn del" id="edDel">Delete</button><span style="flex:1"></span><button type="button" class="btn" id="edCancel">Cancel</button><button class="btn pri">Save deck</button></div>
+  <p data-t="edP">One word or phrase per line. Inside jokes welcome.</p>
+  <input id="edName" data-p="edName" maxlength="24" required>
+  <textarea id="edWords" data-p="edWords"></textarea>
+  <div class="row"><button type="button" class="btn del" id="edDel" data-t="edDel">Delete</button><span style="flex:1"></span><button type="button" class="btn" id="edCancel" data-t="edCancel">Cancel</button><button class="btn pri" data-t="edSave">Save deck</button></div>
 </form></div>
 <div class="toast" id="toast"></div>
 
 <script src="words.js"></script>
 <script>
 {
-const DECKS=self.SHOTGUN_DECKS;
 const TIMES=[45,60,90,120];
-const SIGN={animals:{k:'dia yel',l:['Animal','Xing']},actions:{k:'dia org',l:['Action','Ahead']},food:{k:'blu',t:'Next exit',m:'Food',s:'& drink'},screen:{k:'brn',t:'Drive-in',m:'Movies',s:'& TV'},people:{k:'yel',t:'Caution',m:'Celebs',s:'Ahead'},places:{k:'brn',t:'Points of',m:'Interest'},home:{k:'wht',t:'Local',m:'Home',s:'Traffic only'},jobs:{k:'org',m:'Work',s:'Zone'},road:{k:'shield'},sports:{k:'grn',t:'Stadium',m:'Exit 9'}};
-const ARROW='<svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg>';
-const SHIELD='<svg class="shield" viewBox="0 0 100 104" aria-hidden="true"><path d="M8 10C28 2 40 2 50 10 60 2 72 2 92 10 98 48 80 82 50 101 20 82 2 48 8 10Z" fill="#fff"/><path d="M14 16C30 9 41 9 50 16 59 9 70 9 86 16 90 47 76 76 50 93 24 76 10 47 14 16Z" fill="#1c4f9d"/><path d="M14 16C30 9 41 9 50 16 59 9 70 9 86 16L87 33H13Z" fill="#c8102e"/><text x="50" y="29" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="900" font-size="10" fill="#fff">ROAD TRIP</text><text x="50" y="74" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="900" font-size="38" fill="#fff">66</text></svg>';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={p:[{n:'Rider 1',s:0},{n:'Rider 2',s:0}],giver:0,mode:'giver',decks:['animals','food','road'],time:60,sound:true,voice:true,vib:true,flip:false,custom:[],used:{},rounds:0};
+
+/* ---------- language: shared with Pocket Shelf through localStorage "pocket-shelf.lang" ---------- */
+const LANG_KEY='pocket-shelf.lang';
+function detectLang(){
+  try{const v=localStorage.getItem(LANG_KEY);if(v==='es'||v==='en')return v}catch(e){}
+  return [].concat(navigator.languages||[],navigator.language||[]).some(l=>String(l).toLowerCase().startsWith('es'))?'es':'en';
+}
+let lang=detectLang();
+const STR={
+en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',seat1:'Rider one',seat2:'Rider two',tap:'tap to rename',swap:'Swap who gives clues',reset:'Reset the odometers',
+  holds:'Who holds the phone',passT:'Passenger',passD:'Reads the word, gives clues, taps or swipes. The driver just guesses.',foreT:'Forehead',foreD:'The classic. Guesser holds it up; tilt down to score, up to pass.',
+  route:'Pick your route',mix:'Mix as many decks as you like.',length:'Round length',secs:'Seconds per round.',dash:'Dashboard',sound:'Sound',voice:'Voice',buzz:'Buzz',flip:'Flip tilt',
+  dashNote:'Sound beeps on every answer and the last five seconds. Voice says “Go” and reads out the score, so the driver never has to look. Buzz vibrates on Android.',
+  flipNote:' Flip tilt swaps up and down if they feel backwards.',
+  install:'Install it: Safari → Share → Add to Home Screen. Chrome → ⋮ → Install app. Works offline after the first visit.',
+  back:'← Back',readyB:'Ready',readyS:'Start the lights',pause:'Pause',pass:'Pass',got:'Got it',swipeL:'or swipe ←',swipeR:'or swipe →',
+  restT:'Rest area',restD:'Word hidden, clock stopped.',resumeB:'Back on the road',resumeS:'Resume the round',endNow:'End round now',
+  rTag:'FUEL · SNACKS · GUESSES',total:'TOTAL',rFoot:'TAP A LINE TO FIX A MISTAKE<br>THANK YOU · DRIVE SAFE',toHome:'Back to menu',
+  edP:'One word or phrase per line. Inside jokes welcome.',edName:'Deck name, e.g. Our trips',edWords:"Tapas\nGrandma's lasagna\nThat hotel in Lisbon",edDel:'Delete',edCancel:'Cancel',edSave:'Save deck',edNew:'Make your own sign',edEdit:'Edit your sign',
+  defName:i=>'Rider '+i,clue:'Gives clues',guess:'Guesses',goB:'Hit the road',goS:(g,q)=>`${g} gives clues · ${q} guesses`,noRoute:'No route yet',noRouteS:'Pick at least one deck',
+  onRoute:'● On route',nWords:n=>`${n} words`,ownSign:'+ Your own',ownT:'Cardboard sign',ownS:'Write your words',limit:'Speed<br>limit',secsA:t=>`${t} seconds`,
+  resetT:o=>`Odometers reset (were ${o})`,holdTip:'Press and hold a cardboard sign later to edit it',needWords:'Give it a name and at least 3 words',saved:(n,c)=>`Saved “${n}” · ${c} words`,deleted:n=>`Deleted “${n}”`,
+  noMotion:'No motion access: tap left/right instead',noTilt:'Tilt unavailable here: tap left/right instead',
+  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> rides shotgun</h3><p>Hold the phone, describe the word without saying it. <span class="hl">${q}</span> keeps their eyes on the road and guesses out loud.</p><p>Got it → tap green or swipe right. Stuck → tap red or swipe left.</p>`,
+  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> wears the phone</h3><p>Forehead, screen facing out, sideways. <span class="hl">${g}</span> gives the clues.</p><p>Tilt down when you get it, tilt up to pass. Tapping the right or left half works too.</p>`,
+  count:['Ready','Set','Go!'],sayGo:'Go!',sayEnd:n=>`Time! ${n} ${n===1?'word':'words'}.`,voiceLang:'en-US',locale:'en-US',
+  round:'ROUND',clues:'CLUES',guesses:'GUESSES',words:'WORDS',pointsTo:(n,q)=>`${n===1?'POINT':'POINTS'} TO ${q}`,buzzer:'on screen at the buzzer',none:'NO WORDS THIS ROUND',next:'Next round'},
+es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',seat1:'Asiento uno',seat2:'Asiento dos',tap:'toca para cambiar',swap:'Cambiar quién da pistas',reset:'Reiniciar los odómetros',
+  holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee la palabra, da pistas y toca o desliza. Quien maneja solo adivina.',foreT:'Frente',foreD:'El clásico. Quien adivina lo sostiene; inclina abajo para acertar, arriba para pasar.',
+  route:'Elige tu ruta',mix:'Mezcla todos los mazos que quieras.',length:'Duración',secs:'Segundos por ronda.',dash:'Tablero',sound:'Sonido',voice:'Voz',buzz:'Vibrar',flip:'Invertir',
+  dashNote:'Sonido: pitidos en cada respuesta y en los últimos cinco segundos. Voz: dice “¡Ya!” y lee el puntaje, para que quien maneja nunca tenga que mirar. Vibrar funciona en Android.',
+  flipNote:' Invertir cambia arriba y abajo si se sienten al revés.',
+  install:'Instálalo: Safari → Compartir → Agregar a inicio. Chrome → ⋮ → Instalar app. Funciona sin conexión después de la primera visita.',
+  back:'← Volver',readyB:'Listos',readyS:'Encender el semáforo',pause:'Pausa',pass:'Paso',got:'¡Correcto!',swipeL:'o desliza ←',swipeR:'o desliza →',
+  restT:'Área de descanso',restD:'Palabra oculta, reloj detenido.',resumeB:'De vuelta al camino',resumeS:'Seguir con la ronda',endNow:'Terminar la ronda',
+  rTag:'GASOLINA · SNACKS · ADIVINANZAS',total:'TOTAL',rFoot:'TOCA UNA LÍNEA PARA CORREGIR<br>GRACIAS · MANEJE CON CUIDADO',toHome:'Volver al menú',
+  edP:'Una palabra o frase por línea. Se valen chistes internos.',edName:'Nombre del mazo, p. ej. Nuestros viajes',edWords:'Gallo pinto\nLa lasaña de la abuela\nAquel hotel en Lisboa',edDel:'Borrar',edCancel:'Cancelar',edSave:'Guardar mazo',edNew:'Haz tu propio cartel',edEdit:'Edita tu cartel',
+  defName:i=>'Asiento '+i,clue:'Da pistas',guess:'Adivina',goB:'¡Arrancamos!',goS:(g,q)=>`${g} da pistas · ${q} adivina`,noRoute:'Sin ruta',noRouteS:'Elige al menos un mazo',
+  onRoute:'● En ruta',nWords:n=>`${n} palabras`,ownSign:'+ El tuyo',ownT:'Cartel de cartón',ownS:'Escribe tus palabras',limit:'Velocidad<br>máxima',secsA:t=>`${t} segundos`,
+  resetT:o=>`Odómetros reiniciados (estaban ${o})`,holdTip:'Mantén presionado un cartel de cartón para editarlo',needWords:'Ponle nombre y al menos 3 palabras',saved:(n,c)=>`Guardado “${n}” · ${c} palabras`,deleted:n=>`Borrado “${n}”`,
+  noMotion:'Sin acceso al movimiento: toca izquierda/derecha',noTilt:'Inclinación no disponible: toca izquierda/derecha',
+  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> va de copiloto</h3><p>Sostiene el teléfono y describe la palabra sin decirla. <span class="hl">${q}</span> mantiene los ojos en la carretera y adivina en voz alta.</p><p>¿Acertó? Toca verde o desliza a la derecha. ¿Atascados? Toca rojo o desliza a la izquierda.</p>`,
+  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> se pone el teléfono en la frente</h3><p>Pantalla hacia afuera, de lado. <span class="hl">${g}</span> da las pistas.</p><p>Inclina hacia abajo cuando aciertes y hacia arriba para pasar. También puedes tocar la mitad derecha o izquierda.</p>`,
+  count:['Preparados','Listos','¡Ya!'],sayGo:'¡Ya!',sayEnd:n=>`¡Tiempo! ${n} ${n===1?'palabra':'palabras'}.`,voiceLang:'es-MX',locale:'es-419',
+  round:'RONDA',clues:'PISTAS',guesses:'ADIVINA',words:'PALABRAS',pointsTo:(n,q)=>`${n===1?'PUNTO':'PUNTOS'} PARA ${q}`,buzzer:'en pantalla al final',none:'SIN PALABRAS EN ESTA RONDA',next:'Siguiente ronda'}
+};
+const L=()=>STR[lang];
+const DECKS=()=>(lang==='es'&&self.SHOTGUN_DECKS_ES)||self.SHOTGUN_DECKS||{};
+const SIGNS={
+en:{animals:{k:'dia yel',l:['Animal','Xing']},actions:{k:'dia org',l:['Action','Ahead']},food:{k:'blu',t:'Next exit',m:'Food',s:'& drink'},screen:{k:'brn',t:'Drive-in',m:'Movies',s:'& TV'},people:{k:'yel',t:'Caution',m:'Celebs',s:'Ahead'},places:{k:'brn',t:'Points of',m:'Interest'},home:{k:'wht',t:'Local',m:'Home',s:'Traffic only'},jobs:{k:'org',m:'Work',s:'Zone'},road:{k:'shield',t:'ROAD TRIP'},sports:{k:'grn',t:'Stadium',m:'Exit 9'}},
+es:{animals:{k:'dia yel',l:['Cruce de','animales']},actions:{k:'dia org',l:['Acción','adelante']},food:{k:'blu',t:'Próxima salida',m:'Comida',s:'y bebida'},screen:{k:'brn',t:'Autocine',m:'Cine',s:'y TV'},people:{k:'yel',t:'Precaución',m:'Famosos',s:'Cerca'},places:{k:'brn',t:'Sitios de',m:'Interés'},home:{k:'wht',t:'Solo',m:'Casa',s:'Tránsito local'},jobs:{k:'org',t:'Zona de',m:'Trabajo'},road:{k:'shield',t:'DE VIAJE'},sports:{k:'grn',t:'Estadio',m:'Salida 9'}}
+};
+const ARROW='<svg viewBox="0 0 30 40" aria-hidden="true"><path d="M15 0 30 16H20V40H10V16H0Z" fill="#fff"/></svg>';
+const shield=t=>`<svg class="shield" viewBox="0 0 100 104" aria-hidden="true"><path d="M8 10C28 2 40 2 50 10 60 2 72 2 92 10 98 48 80 82 50 101 20 82 2 48 8 10Z" fill="#fff"/><path d="M14 16C30 9 41 9 50 16 59 9 70 9 86 16 90 47 76 76 50 93 24 76 10 47 14 16Z" fill="#1c4f9d"/><path d="M14 16C30 9 41 9 50 16 59 9 70 9 86 16L87 33H13Z" fill="#c8102e"/><text x="50" y="29" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="900" font-size="10" fill="#fff">${t}</text><text x="50" y="74" text-anchor="middle" font-family="Overpass,sans-serif" font-weight="900" font-size="38" fill="#fff">66</text></svg>`;
+
+function applyLang(){
+  const T=L();document.documentElement.lang=lang;
+  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=T[el.dataset.t]});
+  document.querySelectorAll('[data-h]').forEach(el=>{el.innerHTML=T[el.dataset.h]});
+  document.querySelectorAll('[data-a]').forEach(el=>{if(T[el.dataset.a])el.setAttribute('aria-label',T[el.dataset.a])});
+  document.querySelectorAll('[data-p]').forEach(el=>{el.placeholder=T[el.dataset.p]});
+  document.querySelectorAll('.langsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+}
+
+/* ---------- state ---------- */
+let S={p:[{n:'',s:0},{n:'',s:0}],giver:0,mode:'giver',decks:['animals','food','road'],time:60,sound:true,voice:true,vib:true,flip:false,custom:[],used:{},rounds:0};
 try{const v=JSON.parse(localStorage.getItem('shotgun.v1')||'null');if(v)S={...S,...v}}catch(e){}
+S.p.forEach(p=>{if(/^(Rider|Player) [12]$/.test(p.n))p.n=''});
 const save=()=>{try{localStorage.setItem('shotgun.v1',JSON.stringify(S))}catch(e){}};
-const allDecks=()=>[...Object.entries(DECKS).map(([id,[n,w]])=>({id,n,w:w.split('|')})),...S.custom.map(c=>({id:c.id,n:c.n,w:c.w,c:1}))];
+const allDecks=()=>[...Object.entries(DECKS()).map(([id,[n,w]])=>({id,n,w:w.split('|')})),...S.custom.map(c=>({id:c.id,n:c.n,w:c.w,c:1}))];
+const usedKey=d=>d.c?d.id:lang+':'+d.id;
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
 const odo=n=>String(Math.min(9999,n)).padStart(4,'0').split('').map(d=>`<span>${d}</span>`).join('');
-const nm=i=>S.p[i].n||'Rider '+(i+1);
+const nm=i=>S.p[i].n||L().defName(i+1);
 function signHTML(d){
   if(d.c)return `<div class="sg board">${esc(d.n)}</div>`;
-  const s=SIGN[d.id]||{k:'wht',m:d.n};
-  if(s.k==='shield')return SHIELD;
+  const s=SIGNS[lang][d.id]||{k:'wht',m:d.n};
+  if(s.k==='shield')return shield(s.t);
   if(s.k.startsWith('dia'))return `<div class="sg ${s.k}"><span>${s.l[0]}<br>${s.l[1]}</span></div>`;
   return `<div class="sg ${s.k}">${s.t?`<small>${s.t}</small>`:''}<b>${s.m}</b>${s.s?`<small>${s.s}</small>`:''}</div>`;
 }
 
 /* ---------- home ---------- */
 function roles(){
-  [0,1].forEach(i=>{const r=$('r'+i),c=i===S.giver;r.className='role '+(c?'clue':'guess');r.textContent=c?'Gives clues':'Guesses'});
+  const T=L();
+  [0,1].forEach(i=>{const r=$('r'+i),c=i===S.giver;r.className='role '+(c?'clue':'guess');r.textContent=c?T.clue:T.guess});
   $('go').disabled=!S.decks.length;
-  $('go').innerHTML=S.decks.length?`<b>Hit the road</b><small>${esc(nm(S.giver))} gives clues · ${esc(nm(1-S.giver))} guesses</small>${ARROW}`:`<b>No route yet</b><small>Pick at least one deck</small>`;
+  $('go').innerHTML=S.decks.length?`<b>${T.goB}</b><small>${esc(T.goS(nm(S.giver),nm(1-S.giver)))}</small>${ARROW}`:`<b>${T.noRoute}</b><small>${T.noRouteS}</small>`;
 }
 function renderHome(){
+  const T=L();
   S.decks=S.decks.filter(id=>allDecks().some(d=>d.id===id));
-  [0,1].forEach(i=>{$('p'+i).value=S.p[i].n;$('s'+i).innerHTML=odo(S.p[i].s)});
+  [0,1].forEach(i=>{$('p'+i).value=S.p[i].n;$('p'+i).placeholder=T.defName(i+1);$('s'+i).innerHTML=odo(S.p[i].s)});
   roles();
   document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
-  $('decks').innerHTML=allDecks().map(d=>{const on=S.decks.includes(d.id);return `<button class="deck" data-id="${esc(d.id)}" aria-pressed="${on}"><div class="sgw">${signHTML(d)}</div><span class="dl">${esc(d.n)}<em>${on?'● On route':d.w.length+' words'}</em></span></button>`}).join('')
-    +`<button class="deck" id="addDeck"><div class="sgw"><div class="sg board new">+ Your own</div></div><span class="dl">Cardboard sign<em>Write your words</em></span></button>`;
-  $('times').innerHTML=TIMES.map(t=>`<button class="lim sg wht" data-t="${t}" aria-pressed="${S.time===t}" aria-label="${t} seconds"><small>Speed<br>limit</small><b>${t}</b></button>`).join('');
+  $('decks').innerHTML=allDecks().map(d=>{const on=S.decks.includes(d.id);return `<button class="deck" data-id="${esc(d.id)}" aria-pressed="${on}"><div class="sgw">${signHTML(d)}</div><span class="dl">${esc(d.n)}<em>${on?T.onRoute:T.nWords(d.w.length)}</em></span></button>`}).join('')
+    +`<button class="deck" id="addDeck"><div class="sgw"><div class="sg board new">${T.ownSign}</div></div><span class="dl">${T.ownT}<em>${T.ownS}</em></span></button>`;
+  $('times').innerHTML=TIMES.map(t=>`<button class="lim sg wht" data-t2="${t}" aria-pressed="${S.time===t}" aria-label="${T.secsA(t)}"><small>${T.limit}</small><b>${t}</b></button>`).join('');
   document.querySelectorAll('.db').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
   $('flipRow').style.display=$('flipNote').style.display=S.mode==='forehead'?'':'none';
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('installHint').style.display='none';
 }
-[0,1].forEach(i=>$('p'+i).addEventListener('input',e=>{S.p[i].n=e.target.value.trim()||'Rider '+(i+1);save();roles()}));
+function setLang(v){if(v!=='es'&&v!=='en')return;lang=v;try{localStorage.setItem(LANG_KEY,v)}catch(e){}applyLang();renderHome()}
+document.querySelector('.langsw').onclick=e=>{const b=e.target.closest('[data-lang]');if(b)setLang(b.dataset.lang)};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!(R&&R.live)){const v=detectLang();if(v!==lang){lang=v;applyLang();renderHome()}}});
+[0,1].forEach(i=>$('p'+i).addEventListener('input',e=>{S.p[i].n=e.target.value.trim();save();roles()}));
 $('swap').onclick=()=>{S.giver=1-S.giver;save();roles()};
-$('resetScores').onclick=()=>{if(S.p[0].s||S.p[1].s){const old=S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.rounds=0;save();renderHome();toast(`Odometers reset (were ${old.join('–')})`)}};
+$('resetScores').onclick=()=>{if(S.p[0].s||S.p[1].s){const old=S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.rounds=0;save();renderHome();toast(L().resetT(old.join('–')))}};
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();renderHome()});
-$('times').onclick=e=>{const b=e.target.closest('button');if(b){S.time=+b.dataset.t;save();renderHome()}};
+$('times').onclick=e=>{const b=e.target.closest('button');if(b){S.time=+b.dataset.t2;save();renderHome()}};
 document.querySelectorAll('.db').forEach(b=>b.onclick=()=>{S[b.dataset.k]=!S[b.dataset.k];save();b.setAttribute('aria-checked',!!S[b.dataset.k])});
 let pressT,longFired;
 $('decks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -344,24 +415,24 @@ $('decks').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-id
 
 /* ---------- custom deck editor ---------- */
 let editing=null;
-function openEditor(c){editing=c||null;$('edTitle').textContent=c?'Edit your sign':'Make your own sign';$('edName').value=c?c.n:'';$('edWords').value=c?c.w.join('\n'):'';$('edDel').style.visibility=c?'visible':'hidden';$('editor').classList.add('on');if(!c)toast('Press and hold a cardboard sign later to edit it')}
+function openEditor(c){const T=L();editing=c||null;$('edTitle').textContent=c?T.edEdit:T.edNew;$('edName').value=c?c.n:'';$('edWords').value=c?c.w.join('\n'):'';$('edDel').style.visibility=c?'visible':'hidden';$('editor').classList.add('on');if(!c)toast(T.holdTip)}
 const closeEd=()=>$('editor').classList.remove('on');
 $('edCancel').onclick=closeEd;
 $('editor').onclick=e=>{if(e.target.id==='editor')closeEd()};
 $('edForm').onsubmit=e=>{e.preventDefault();
   const n=$('edName').value.trim(),w=[...new Set($('edWords').value.split('\n').map(s=>s.trim()).filter(Boolean))];
-  if(!n||w.length<3)return toast('Give it a name and at least 3 words');
+  if(!n||w.length<3)return toast(L().needWords);
   if(editing){editing.n=n;editing.w=w;delete S.used[editing.id]}
   else{const id='c'+Date.now().toString(36);S.custom.push({id,n,w});S.decks.push(id)}
-  save();closeEd();renderHome();toast(`Saved “${n}” · ${w.length} words`)};
-$('edDel').onclick=()=>{if(!editing)return;const gone=editing;S.custom=S.custom.filter(c=>c!==gone);S.decks=S.decks.filter(x=>x!==gone.id);save();closeEd();renderHome();toast(`Deleted “${gone.n}”`)};
+  save();closeEd();renderHome();toast(L().saved(n,w.length))};
+$('edDel').onclick=()=>{if(!editing)return;const gone=editing;S.custom=S.custom.filter(c=>c!==gone);S.decks=S.decks.filter(x=>x!==gone.id);save();closeEd();renderHome();toast(L().deleted(gone.n))};
 
 /* ---------- audio, voice, haptics ---------- */
 let ac;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function tone(f,d=.12,type='sine',v=.25,at=0){if(!S.sound||!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
 const sfx={ok:()=>{tone(660,.1,'triangle');tone(990,.18,'triangle',.25,.09)},no:()=>tone(170,.28,'sawtooth',.18),tick:()=>tone(1046,.07,'square',.12),count:()=>tone(523,.15,'triangle'),go:()=>tone(1046,.35,'triangle'),end:()=>{tone(392,.35,'square',.16);tone(330,.5,'square',.16,.32)}};
-function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=L().voiceLang;const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith(lang));if(v)u.voice=v;u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 const buzz=p=>{if(S.vib&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
 let wake;
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
@@ -373,47 +444,47 @@ let R=null,cdTimer=null;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function buildQueue(){
   const ds=allDecks().filter(d=>S.decks.includes(d.id));let q=[];
-  ds.forEach(d=>{let used=S.used[d.id]||[];let fresh=d.w.filter(w=>!used.includes(w));
-    if(fresh.length<Math.min(12,d.w.length)){S.used[d.id]=[];fresh=d.w.slice()}
-    fresh.forEach(w=>q.push({w,d:d.n,id:d.id}))});
+  ds.forEach(d=>{const k=usedKey(d);let used=S.used[k]||[];let fresh=d.w.filter(w=>!used.includes(w));
+    if(fresh.length<Math.min(12,d.w.length)){S.used[k]=[];fresh=d.w.slice()}
+    fresh.forEach(w=>q.push({w,d:d.n,k}))});
   return shuffle(q);
 }
 const lights=n=>['r','a','g'].forEach((c,i)=>document.querySelector('#tl .'+c).classList.toggle('on',i===n));
-$('go').onclick=()=>{audio();
+$('go').onclick=()=>{audio();const T=L();
   const g=esc(nm(S.giver)),q=esc(nm(1-S.giver));
-  $('readyBody').innerHTML=S.mode==='giver'
-    ?`<h3><span class="hl">${g}</span> rides shotgun</h3><p>Hold the phone, describe the word without saying it. <span class="hl">${q}</span> keeps their eyes on the road and guesses out loud.</p><p>Got it → tap green or swipe right. Stuck → tap red or swipe left.</p>`
-    :`<h3><span class="hl">${q}</span> wears the phone</h3><p>Forehead, screen facing out, sideways. <span class="hl">${g}</span> gives the clues.</p><p>Tilt down when you get it, tilt up to pass. Tapping the right or left half works too.</p>`;
+  $('readyBody').innerHTML=S.mode==='giver'?T.readyGiver(g,q):T.readyFore(g,q);
   lights(-1);$('readyGo').disabled=false;show('ready');
 };
 $('readyBack').onclick=()=>{clearInterval(cdTimer);show(null)};
-$('readyGo').onclick=async()=>{audio();
+$('readyGo').onclick=async()=>{audio();const T=L();
   if(S.mode==='forehead'&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
-    try{const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')toast('No motion access: tap left/right instead')}catch(e){toast('Tilt unavailable here: tap left/right instead')}}
+    try{const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')toast(T.noMotion)}catch(e){toast(T.noTilt)}}
   try{if(S.mode==='forehead'){await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}}catch(e){}
   keepAwake();
-  $('readyGo').disabled=true;let n=0;const words=['Ready','Set','Go!'];
-  const step=()=>{lights(n);$('readyBody').innerHTML=`<div class="cdw">${words[n]}</div>`;n<2?sfx.count():sfx.go()};
+  $('readyGo').disabled=true;let n=0;
+  const step=()=>{lights(n);$('readyBody').innerHTML=`<div class="cdw">${T.count[n]}</div>`;n<2?sfx.count():sfx.go()};
   step();
   cdTimer=setInterval(()=>{n++;if(n<3)step();else{clearInterval(cdTimer);start()}},800);
 };
 function start(){
   R={q:buildQueue(),res:[],left:S.time*1000,last:performance.now(),live:true,paused:false,lastSec:S.time,lock:0,armed:false,no:(S.rounds||0)+1,giver:S.giver,at:new Date()};
   $('play').classList.toggle('fh',S.mode==='forehead');
-  $('cnt').textContent='0';show('play');say('Go!');buzz(60);nextWord();loop();
+  $('cnt').textContent='0';show('play');say(L().sayGo);buzz(60);nextWord();loop();
   if(S.mode==='forehead')window.addEventListener('devicemotion',onMotion);
 }
 function nextWord(){
   if(!R.q.length)R.q=buildQueue().filter(x=>!R.res.some(r=>r.w===x.w));
   if(!R.q.length)return end();
-  R.cur=R.q.shift();const L=Math.max(6,...R.cur.w.split(' ').map(x=>x.length));$('word').textContent=R.cur.w;$('word').style.fontSize=`min(${S.mode==='forehead'?'20vmin':'15vw'}, ${(120/L).toFixed(1)}vw, 120px)`;$('deckName').textContent=R.cur.d;
+  R.cur=R.q.shift();const W=Math.max(6,...R.cur.w.split(' ').map(x=>x.length));
+  $('word').textContent=R.cur.w;$('word').style.fontSize=`min(${S.mode==='forehead'?'20vmin':'15vw'}, ${(120/W).toFixed(1)}vw, 120px)`;
+  $('deckName').textContent=R.cur.d;
   $('sign').className='sign sg yel';$('post').className='post';
 }
 function mark(ok){
   if(!R||!R.live||R.paused||performance.now()<R.lock)return;
   R.lock=performance.now()+(S.mode==='forehead'?700:280);
-  R.res.push({w:R.cur.w,id:R.cur.id,ok});
-  (S.used[R.cur.id]=S.used[R.cur.id]||[]).push(R.cur.w);
+  R.res.push({w:R.cur.w,k:R.cur.k,ok});
+  (S.used[R.cur.k]=S.used[R.cur.k]||[]).push(R.cur.w);
   ok?sfx.ok():sfx.no();buzz(ok?40:[30,40,30]);
   $('cnt').textContent=R.res.filter(r=>r.ok).length;
   $('sign').className='sign sg '+(ok?'ok':'no');$('post').classList.add(ok?'out-r':'out-l');
@@ -443,7 +514,7 @@ $('pause').onclick=pause;
 $('resume').onclick=()=>{R.paused=false;R.last=performance.now();R.armed=false;$('paused').classList.remove('on')};
 $('endNow').onclick=()=>{$('paused').classList.remove('on');end()};
 $('bGot').onclick=()=>mark(true);$('bPass').onclick=()=>mark(false);
-document.querySelector('.tap').onclick=e=>{const b=e.target.closest('button');if(b)mark(b.dataset.a==='1')};
+document.querySelector('.tap').onclick=e=>{const b=e.target.closest('button');if(b)mark(b.dataset.v==='1')};
 let sx=null,sy=0;
 $('stage').addEventListener('pointerdown',e=>{if(S.mode==='giver'){sx=e.clientX;sy=e.clientY}});
 $('stage').addEventListener('pointermove',e=>{if(sx==null)return;const dx=e.clientX-sx;$('post').style.transform=`translateX(${dx*.5}px) rotate(${dx/40}deg)`});
@@ -453,28 +524,29 @@ document.addEventListener('keydown',e=>{if(!R||!R.live)return;if(e.key==='ArrowR
 
 function end(){
   if(!R||!R.live)return;R.live=false;window.removeEventListener('devicemotion',onMotion);
-  if(R.cur&&!R.res.some(r=>r.w===R.cur.w))R.res.push({w:R.cur.w,id:R.cur.id,ok:false,last:1});
+  if(R.cur&&!R.res.some(r=>r.w===R.cur.w))R.res.push({w:R.cur.w,k:R.cur.k,ok:false,last:1});
   save();sfx.end();buzz([80,60,200]);
   try{if(document.fullscreenElement)document.exitFullscreen();screen.orientation?.unlock?.()}catch(e){}
   try{wake?.release();wake=null}catch(e){}
   renderResults();show('results');
   const n=R.res.filter(r=>r.ok).length;
-  setTimeout(()=>say(`Time! ${n} ${n===1?'word':'words'}.`),700);
+  setTimeout(()=>say(L().sayEnd(n)),700);
 }
 function renderResults(){
-  const n=R.res.filter(r=>r.ok).length,g=nm(R.giver),q=nm(1-R.giver);
-  const d=R.at,ds=d.toLocaleDateString([], {day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  $('rMeta').innerHTML=`<div class="total" style="font-size:15px"><span>ROUND ${String(R.no).padStart(3,'0')}</span><span style="font-size:15px">${esc(ds)}</span></div>CLUES ${esc(g.toUpperCase())}<br>GUESSES ${esc(q.toUpperCase())}<br>${S.time}s · ${R.res.length} WORDS`;
+  const T=L(),n=R.res.filter(r=>r.ok).length,g=nm(R.giver),q=nm(1-R.giver);
+  const d=R.at,ds=d.toLocaleDateString(T.locale,{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString(T.locale,{hour:'2-digit',minute:'2-digit'});
+  $('rMeta').innerHTML=`<div class="total" style="font-size:15px"><span>${T.round} ${String(R.no).padStart(3,'0')}</span><span style="font-size:15px">${esc(ds)}</span></div>${T.clues} ${esc(g.toUpperCase())}<br>${T.guesses} ${esc(q.toUpperCase())}<br>${S.time}s · ${R.res.length} ${T.words}`;
   $('rScore').textContent=n;
-  $('rTitle').textContent=`${n===1?'POINT':'POINTS'} TO ${q.toUpperCase()}`;
-  $('rList').innerHTML=R.res.map((r,i)=>`<button class="ln${r.ok?'':' x'}" data-i="${i}"><span class="m">${r.ok?'✓':'✕'}</span><span class="n">${esc(r.w)}${r.last?'<small>on screen at the buzzer</small>':''}</span><span class="dots"></span><span class="v">${r.ok?1:0}</span></button>`).join('')||'<div class="c">NO WORDS THIS ROUND</div>';
-  $('nextRound').innerHTML=`<b>Next round</b><small>${esc(q)} gives clues · ${esc(g)} guesses</small>${ARROW}`;
+  $('rTitle').textContent=T.pointsTo(n,q.toUpperCase());
+  $('rList').innerHTML=R.res.map((r,i)=>`<button class="ln${r.ok?'':' x'}" data-i="${i}"><span class="m">${r.ok?'✓':'✕'}</span><span class="n">${esc(r.w)}${r.last?`<small>${T.buzzer}</small>`:''}</span><span class="dots"></span><span class="v">${r.ok?1:0}</span></button>`).join('')||`<div class="c">${T.none}</div>`;
+  $('nextRound').innerHTML=`<b>${T.next}</b><small>${esc(T.goS(q,g))}</small>${ARROW}`;
 }
 $('rList').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=R.res[b.dataset.i];r.ok=!r.ok;renderResults()};
 function commit(){if(!R||R.done)return;R.done=1;S.p[1-R.giver].s+=R.res.filter(r=>r.ok).length;S.rounds=(S.rounds||0)+1;S.giver=1-R.giver;save()}
 $('nextRound').onclick=()=>{commit();renderHome();$('go').click()};
 $('toHome').onclick=()=>{commit();show(null);renderHome()};
 
+applyLang();
 renderHome();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
