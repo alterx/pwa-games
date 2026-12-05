@@ -1,12 +1,15 @@
 // Network-first for pages (so new deploys show up), cache-first for assets; plays offline once installed.
-const CACHE = "terrarium-cards-v5";
+const CACHE = "terrarium-cards-v6";
+// The site is shared with the shelf and the other games (same origin, same cache storage),
+// so only this game's own old caches are ever deleted.
+const PREFIX = "terrarium-cards-";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
