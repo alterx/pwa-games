@@ -1,5 +1,5 @@
 // Network-first for pages (so new deploys show up), cache-first for assets; plays offline once installed.
-const CACHE = "lantern-deep-v14";
+const CACHE = "lantern-deep-v15";
 // The site is shared with the shelf and the other games (same origin, same cache storage),
 // so only this game's own old caches are ever deleted.
 const PREFIX = "lantern-deep-";

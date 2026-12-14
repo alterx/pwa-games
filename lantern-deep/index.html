@@ -156,6 +156,8 @@ kbd { font-family: var(--f-glyph); font-size: .72rem; color: var(--soot); backgr
 .cmd.hot .cn { color: var(--flame); }
 .cmd.skill .cn { color: var(--spell); }
 .cmd:disabled { opacity: .38; cursor: default; }
+.cmd.card .cn::before { content: "▮ "; color: var(--flame); }
+.handhd { display: flex; justify-content: space-between; gap: 8px; color: var(--dim); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; padding: 6px 4px 2px; }
 
 /* Log and pack */
 /* Newest lines sit at the bottom; older ones are clipped (and faded) at the top instead of spilling over the stage. */
@@ -296,6 +298,7 @@ const HEROES = {
   alch:     { name: "Alchemist",   col: "#4fc1b5", hp: 22, atk: 3, def: 1, oil: 14, items: ["potion", "bomb", "firepot"], skill: "brew", txt: "Carries 4 items. Items are 50% stronger.", unlock: "alch" },
   ringer:   { name: "Bellringer",  col: "#c9a46b", hp: 25, atk: 3, def: 1, oil: 12, items: ["smoke"], skill: "toll", txt: "Hears what's coming: always sees each monster's move after next.", unlock: "ringer" },
   penitent: { name: "Penitent",    col: "#c3a8f0", hp: 30, atk: 3, def: 1, oil: 12, items: [],         skill: "mortify", txt: "Carries no items. Starts with two relics.", unlock: "penitent" },
+  sharp:    { name: "Cardsharp",   col: "#e6d36b", hp: 24, atk: 3, def: 1, oil: 12, items: ["potion"], skill: "stack",   deck: true, txt: "Fights from a deck: draws 3 cards a turn and plays one. Won fights add cards. Prototype." },
 };
 const SKILLS = {
   bash:    { name: "Shield Bash", d: () => `deal ${2 + defVal() * 2}, stun target`, once: true },
@@ -304,7 +307,25 @@ const SKILLS = {
   brew:    { name: "Brew",        d: () => "make a random item · free", once: true, free: true },
   toll:    { name: "Toll",        d: () => "stun every enemy", once: true },
   mortify: { name: "Mortify",     d: () => "lose 3 health: next strike triple · free", once: true, free: true },
+  stack:   { name: "Stack the Deck", d: () => "discard your hand, draw 3 · free", once: true, free: true },
 };
+// The Cardsharp fights from a deck instead of the Strike/Guard menu. Draw 3 a turn, play 1;
+// anything that takes the turn (a card, an item, a non-free skill) discards the rest of the hand.
+const CARDS = {
+  strike:  { name: "Strike",  d: () => `deal ${strikePreview()}` },
+  guard:   { name: "Guard",   d: () => `block ${2 + defVal() * 3} per hit`, guard: true },
+  lunge:   { name: "Lunge",   d: () => `deal ${strikePreview() + 3}, take +2 from every hit this turn` },
+  brace:   { name: "Brace",   d: () => "guard, draw 4 next turn", guard: true },
+  rebuke:  { name: "Rebuke",  d: () => "guard, deal 2 back to each attacker", guard: true },
+  sweep:   { name: "Sweep",   d: () => `deal ${Math.max(1, atkVal() - 1)} to every enemy` },
+  kindle:  { name: "Kindle",  d: () => `${has("blood") ? "1 health" : "1 oil"}: burn 4 on your target` },
+  pilfer:  { name: "Pilfer",  d: () => "deal 2, take 3 gold" },
+  feint:   { name: "Feint",   d: () => "draw 2 · free", free: true },
+  bandage: { name: "Bandage", d: () => "heal 4, then it's gone until the next fight" },
+};
+const START_DECK = ["strike", "strike", "strike", "strike", "guard", "guard", "guard", "brace"];
+const REWARD_CARDS = ["lunge", "brace", "rebuke", "sweep", "kindle", "pilfer", "feint", "bandage"];
+const MIN_DECK = 5;
 
 // pat: repeating cycle of intents. Passives: armor, dark, split, summon.
 const MONSTERS = {
@@ -594,6 +615,19 @@ if (ES) {
     alch:     { name: "Alquimista",  txt: "Lleva 4 objetos. Sus objetos son 50% más fuertes." },
     ringer:   { name: "Campanero",   txt: "Oye lo que viene: siempre ve dos movimientos por delante de cada monstruo." },
     penitent: { name: "Penitente",   txt: "No lleva objetos. Empieza con dos reliquias." },
+    sharp:    { name: "Fullero",     txt: "Pelea con un mazo: roba 3 cartas por turno y juega una. Cada pelea ganada suma cartas. Prototipo." },
+  });
+  set(CARDS, {
+    strike:  { name: "Golpe",      d: () => `inflige ${strikePreview()}` },
+    guard:   { name: "Guardia",    d: () => `bloquea ${2 + defVal() * 3} por golpe` },
+    lunge:   { name: "Estocada",   d: () => `inflige ${strikePreview() + 3}, recibes +2 de cada golpe este turno` },
+    brace:   { name: "Afianzarse", d: () => "te cubres, robas 4 el próximo turno" },
+    rebuke:  { name: "Escarmiento", d: () => "te cubres, devuelves 2 a cada atacante" },
+    sweep:   { name: "Barrido",    d: () => `inflige ${Math.max(1, atkVal() - 1)} a cada enemigo` },
+    kindle:  { name: "Prender",    d: () => `${has("blood") ? "1 de vida" : "1 de aceite"}: quemadura 4 a tu objetivo` },
+    pilfer:  { name: "Ratería",    d: () => "inflige 2, tomas 3 de oro" },
+    feint:   { name: "Finta",      d: () => "robas 2 · gratis" },
+    bandage: { name: "Venda",      d: () => "cura 4, y desaparece hasta la próxima pelea" },
   });
   set(SKILLS, {
     bash:    { name: "Golpe de escudo", d: () => `inflige ${2 + defVal() * 2}, aturde al objetivo` },
@@ -602,6 +636,7 @@ if (ES) {
     brew:    { name: "Destilar",        d: () => "crea un objeto al azar · gratis" },
     toll:    { name: "Tañido",          d: () => "aturde a cada enemigo" },
     mortify: { name: "Mortificar",      d: () => "pierdes 3 de vida: el próximo golpe hace el triple · gratis" },
+    stack:   { name: "Trucar el mazo",  d: () => "descartas tu mano, robas 3 · gratis" },
   });
 
   set(MONSTERS, {
@@ -1033,6 +1068,7 @@ function newRun(heroKey, opts = {}) {
   const bKeys = Object.keys(BOUNTIES); S.bounty = { id: bKeys[Math.floor(g() * bKeys.length)], done: false };
   stat();
   if (heroKey === "ringer") S.foresight = true;
+  if (h.deck) S.deck = START_DECK.slice();
   if (perks) {
     if (owned("pockets")) S.gold += 8;
     if (owned("reserve")) { S.maxOil += 2; S.oil += 2; }
@@ -1154,6 +1190,7 @@ function makeStock() {
   const extra = ["bomb", "smoke", "firepot", "knives", "antidote"];
   const out = [{ kind: "item", id: "potion", price: price(6) }, { kind: "item", id: pick(extra), price: price(6) }, { kind: "item", id: pick(extra), price: price(5) }, { kind: "oil", price: price(4) }];
   if (pool.length) out.push({ kind: "relic", id: pick(pool), price: price(14) });
+  if (isDeck()) out.push({ kind: "card", id: pick(REWARD_CARDS), price: price(8) });
   if (S.poison) out.push({ kind: "cure", price: price(3) });
   return out;
 }
@@ -1187,6 +1224,7 @@ function startFight(keys, msg, flags = {}) {
   const mons = keys.map(k => makeMonster(k, S.row, keys.length > 1));
   S.room = { type: "fight", mons, target: 0, fresh: true, loot: 0, elite: !!flags.elite, boss: !!flags.boss, firstStrike: true };
   S.st = { burn: 0, stun: 0, weak: 0 }; S.corrode = 0; S.riposte = 0; S.skillUsed = false; S.mortify = false; S.strikes = 0;
+  if (isDeck()) { Object.assign(S.room, { draw: shuffle(S.deck.slice()), hand: [], disc: [] }); drawCards(3); }
   const names = mons.map(monName), first = [];
   for (const m of mons) if (m.trait === "swift") {
     const taken = Math.max(0, m.atk - defVal()); hurt(taken, tr(MB(m).name, the_(MB(m))));
@@ -1212,9 +1250,13 @@ function monsterDamage(m, it) {
 const alive = () => S.room.mons.filter(m => m.hp > 0);
 const target = () => S.room.mons[S.room.target] || S.room.mons[0];
 
-function strike(m, parts) {
+function strikePreview() {
+  const sd0 = atkVal() * (S.hero === "rogue" && S.room && S.room.firstStrike ? 2 : 1) * (has("glass") ? 2 : 1);
+  return (S.st.weak ? Math.ceil(sd0 / 2) : sd0) * (S.mortify ? 3 : 1) + S.riposte;
+}
+function strike(m, parts, bonus = 0) {
   const b = MB(m);
-  let dmg = atkVal(), note = [];
+  let dmg = atkVal() + bonus, note = bonus ? [`+${bonus}`] : [];
   if (S.hero === "rogue" && S.room.firstStrike) { dmg *= 2; note.push(tr("double", "doble")); }
   S.room.firstStrike = false;
   if (has("glass")) dmg *= 2;
@@ -1262,10 +1304,15 @@ function act(kind, arg) {
     }
     case "smoke": if (room.boss) return; useItem("smoke"); stat().fled = true; say(tr("Smoke fills the corridor. You slip away.", "El humo llena el pasillo. Te escabulles.")); return leaveRoom();
     case "recover": S.st.stun = 0; parts.push(tr("You shake off the daze.", "Te sacudes el aturdimiento.")); break;
-    case "strike": strike(m, parts); break;
-    case "guard": {
-      if (has("glass")) return; guarding = true; stat().guards++; parts.push(tr("You raise your guard.", "Te cubres."));
-      if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(tr(`The censer smoulders: <span class="gold">+1 oil</span>.`, `El incensario humea: <span class="gold">+1 de aceite</span>.`)); }
+    case "strike": if (isDeck()) return; strike(m, parts); break;
+    case "pass": if (!isDeck() || !room.hand.every(cardOff)) return; parts.push(tr("You hold, and wait for better cards.", "Aguantas y esperas mejores cartas.")); break;
+    case "guard": if (isDeck() || !doGuard(parts)) return; guarding = true; break;
+    case "card": {
+      const i = +arg, c = room.hand && room.hand[i]; if (!c) return;
+      const r = playCard(c, m, parts); if (r === null) return;
+      room.hand.splice(i, 1); if (c !== "bandage") room.disc.push(c);   // a bandage is spent until the next fight
+      if (r === "free") { room.fresh = false; return afterPlayer(parts, false, true); }
+      guarding = r === "guard";
       break;
     }
     case "item": if (!useCombatItem(arg, m, parts)) return; break;
@@ -1299,10 +1346,65 @@ function useSkill(m, parts) {
     case "brew": { if (S.items.length >= cap()) return null; const it = pick(Object.keys(ITEMS)); S.items.push(it); parts.push(tr(`You brew ${a_(ITEMS[it])}.`, `Preparas ${a_(ITEMS[it])}.`)); break; }
     case "toll": { const n = alive().length; alive().forEach(x => x.st.stun = 1); stat().stuns += n; parts.push(tr("The bell tolls. Every enemy reels.", "La campana tañe. Todos los enemigos se tambalean.")); fx("block"); break; }
     case "mortify": { hurt(3, tr("your own penance", "tu propia penitencia")); S.mortify = true; parts.push(tr(`You bleed for strength: <span class="dmg">−3</span>. Your next strike is tripled.`, `Sangras para ganar fuerza: <span class="dmg">−3</span>. Tu próximo golpe hará el triple.`)); break; }
+    case "stack": { const r = S.room; r.disc.push(...r.hand); r.hand = []; drawCards(3); parts.push(tr("You shuffle and deal yourself a fresh hand.", "Barajas y te repartes una mano nueva.")); break; }
   }
   S.skillUsed = true;
   return sk.free ? "free" : "turn";
 }
+function doGuard(parts) {
+  if (has("glass")) return false;
+  const room = S.room; stat().guards++; parts.push(tr("You raise your guard.", "Te cubres."));
+  if (has("censer") && !has("blood") && (room.censer || 0) < 3 && S.oil < S.maxOil) { S.oil++; room.censer = (room.censer || 0) + 1; parts.push(tr(`The censer smoulders: <span class="gold">+1 oil</span>.`, `El incensario humea: <span class="gold">+1 de aceite</span>.`)); }
+  return true;
+}
+
+// ---------- The Cardsharp's deck ----------
+const isDeck = () => !!(S && HEROES[S.hero].deck);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function drawCards(n) {
+  const r = S.room;
+  for (let i = 0; i < n; i++) {
+    if (!r.draw.length) { if (!r.disc.length) break; r.draw = shuffle(r.disc); r.disc = []; }
+    r.hand.push(r.draw.pop());
+  }
+}
+function newHand() { const r = S.room; r.disc.push(...r.hand); r.hand = []; drawCards(r.bigHand ? 4 : 3); r.bigHand = false; }
+const cardOff = c => (CARDS[c].guard && has("glass")) || (c === "kindle" && S.oil < 1 && !has("blood"));
+// Returns null if the card can't be played, "free" if it doesn't take the turn, "guard" if you're guarding, else "turn".
+function playCard(c, m, parts) {
+  const room = S.room;
+  if (cardOff(c)) return null;
+  switch (c) {
+    case "strike": strike(m, parts); return "turn";
+    case "lunge": strike(m, parts, 3); room.exposed = 2; parts.push(tr("You overreach.", "Te expones.")); return "turn";
+    case "guard": doGuard(parts); return "guard";
+    case "brace": doGuard(parts); room.bigHand = true; return "guard";
+    case "rebuke": doGuard(parts); room.rebuke = true; return "guard";
+    case "sweep": {
+      const d = Math.max(1, atkVal() - 1);
+      alive().forEach(x => { x.hp -= Math.max(0, d - (MB(x).armor || 0) - (x.armor || 0)); });
+      parts.push(tr(`You sweep the room: <span class="dmg">${d}</span> to every enemy.`, `Barres la sala: <span class="dmg">${d}</span> a cada enemigo.`)); fx("hit"); return "turn";
+    }
+    case "kindle": parts.push(spendOil(1) || tr("You tip oil from the lamp.", "Viertes aceite del farol.")); m.st.burn += 4; parts.push(tr(`${The_(MB(m))} catches fire: burn 4.`, `${The_(MB(m))} se prende fuego: quemadura 4.`)); return "turn";
+    case "pilfer": m.hp -= 2; addGold(3); parts.push(tr(`You pick ${the_(MB(m))}'s pocket: <span class="dmg">2</span>, <span class="gold">+3 gold</span>.`, `Le vacías los bolsillos ${al_(MB(m))}: <span class="dmg">2</span>, <span class="gold">+3 de oro</span>.`)); fx("hit"); return "turn";
+    case "feint": drawCards(2); parts.push(tr("You feint and palm two more cards.", "Haces una finta y te guardas dos cartas más.")); return "free";
+    case "bandage": parts.push(tr(`You bind a wound: <span class="heal">+${heal(4)}</span>.`, `Te vendas una herida: <span class="heal">+${heal(4)}</span>.`)); return "turn";
+  }
+  return null;
+}
+function offerCards() {
+  const pool = REWARD_CARDS.slice(), out = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(rnd(pool.length), 1)[0]);
+  S.phase = "card"; S.cardPick = { mode: "take", opts: out }; save(); render();
+}
+function pickCard(v) {
+  const p = S.cardPick; if (S.phase !== "card" || !p) return;
+  if (v === "skip") say(p.mode === "take" ? tr("You leave the cards where they lie.", "Dejas las cartas donde están.") : tr("You keep every card.", "Te quedas con todas las cartas."));
+  else if (p.mode === "take") { const c = p.opts[+v]; if (!c) return; S.deck.push(c); say(tr(`You add <b>${CARDS[c].name}</b> to your deck.`, `Añades <b>${CARDS[c].name}</b> a tu mazo.`)); fx("relic"); }
+  else { const i = +v; if (!(i >= 0 && i < S.deck.length) || S.deck.length <= MIN_DECK) return; const c = S.deck.splice(i, 1)[0]; say(tr(`You feed <b>${CARDS[c].name}</b> to the fire.`, `Echas <b>${CARDS[c].name}</b> al fuego.`)); }
+  S.cardPick = null; leaveRoom();
+}
+const deckSummary = () => { const n = {}; S.deck.forEach(c => n[c] = (n[c] || 0) + 1); return Object.entries(n).map(([c, k]) => `${CARDS[c].name}${k > 1 ? ` ×${k}` : ""}`).join(", "); };
 
 function reap(parts) {
   const room = S.room, out = [];
@@ -1336,6 +1438,8 @@ function afterPlayer(parts, guarding, free) {
   if (!S.room.mons.length) return winFight(parts);
   if (!free) {
     for (const m of [...S.room.mons]) { if (m.hp > 0) monsterAct(m, guarding, parts); }
+    S.room.exposed = 0; S.room.rebuke = false;
+    if (S.room.hand) newHand();
     // End of round: statuses tick.
     if (S.poison > 0) { S.poison--; hurt(1, tr("poison", "el veneno")); parts.push(tr(`Poison <span class="dmg">−1</span>.`, `Veneno <span class="dmg">−1</span>.`)); }
     if (S.st.burn > 0) { S.st.burn--; hurt(2, tr("fire", "el fuego")); parts.push(tr(`You burn: <span class="dmg">−2</span>.`, `Te quemas: <span class="dmg">−2</span>.`)); }
@@ -1356,7 +1460,7 @@ function afterPlayer(parts, guarding, free) {
 function monsterAct(m, guarding, parts) {
   const b = MB(m);
   if (m.st.stun) { m.st.stun = 0; parts.push(tr(`${The_(b)} is stunned.`, `${The_(b)} pierde el turno por el aturdimiento.`)); return; }
-  const it = intentOf(m), raw = monsterDamage(m, it);
+  const it = intentOf(m), base = monsterDamage(m, it), raw = base > 0 ? base + (S.room.exposed || 0) : 0;
   m.st.weak = 0;
   if (m.trait === "lightless") parts.push(spendOil(1) || tr(`${The_(b)} drinks your light: <span class="gold">−1 oil</span>.`, `${The_(b)} bebe tu luz: <span class="gold">−1 de aceite</span>.`));
   if (raw > 0) {
@@ -1372,6 +1476,7 @@ function monsterAct(m, guarding, parts) {
     if (taken && m.trait === "venomous") { S.poison += 1; }
     parts.push(`${b.name}: <span class="dmg">−${taken}</span>${blocked ? tr(`, ${blocked} blocked`, `, ${blocked} bloqueado${blocked === 1 ? "" : "s"}`) : ""}.`);
     if (guarding && has("briar")) { m.hp -= 2; parts.push(tr(`Thorns: <span class="dmg">2</span>.`, `Espinas: <span class="dmg">2</span>.`)); }
+    if (guarding && S.room.rebuke) { m.hp -= 2; parts.push(tr(`Rebuked: <span class="dmg">2</span>.`, `Escarmiento: <span class="dmg">2</span>.`)); }
   }
   switch (it) {
     case "charge": parts.push(tr(`${The_(b)} winds up.`, `${The_(b)} toma impulso.`)); break;
@@ -1402,6 +1507,7 @@ function winFight(parts) {
   }
   say(parts.filter(Boolean).join(" "));
   if (room.elite) { stat().elites++; return offerRelics(3); }
+  if (isDeck()) return offerCards();
   leaveRoom();
 }
 function offerRelics(n) {
@@ -1455,9 +1561,12 @@ function roomAction(a, arg) {
   if (r.type === "fire") {
     if (a === "rest") say(tr(`You rest by the fire: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. The poison sweats out.`, `Descansas junto al fuego: <span class="heal">+${heal(S.asc >= 4 ? 7 : 10)}</span>. Sudas el veneno.`));
     else if (a === "refill") { const o = Math.min(5, S.maxOil - S.oil); S.oil += o; say(tr(`You refill the lantern from the embers: <span class="gold">+${o} oil</span>.`, `Rellenas el farol con las brasas: <span class="gold">+${o} de aceite</span>.`)); }
+    else if (a === "burn" && isDeck() && S.deck.length > MIN_DECK) say(tr("You sit by the fire and sort your cards.", "Te sientas junto al fuego a ordenar tus cartas."));
     else return;
     if (om("shortwick")) { S.maxOil += 2; S.oil += 2; say(tr(`The fire teaches your wick to burn longer: <span class="gold">+2 max oil</span>.`, `El fuego le enseña a tu mecha a arder más: <span class="gold">+2 de aceite máx.</span>`)); }
-    S.poison = 0; return leaveRoom();
+    S.poison = 0;
+    if (a === "burn") { S.phase = "card"; S.cardPick = { mode: "burn" }; save(); return render(); }
+    return leaveRoom();
   }
   if (r.type === "shrine") {
     if (a === "might") { S.atk += 1; S.maxHp -= 3; S.hp = Math.min(S.hp, S.maxHp); say(tr("The shrine takes blood and gives strength: <b>+1 attack</b>, −3 max health.", "El santuario toma sangre y da fuerza: <b>+1 de ataque</b>, −3 de vida máx.")); }
@@ -1473,6 +1582,7 @@ function roomAction(a, arg) {
     if (s.kind === "item") S.items.push(s.id);
     if (s.kind === "oil") S.oil = Math.min(S.maxOil, S.oil + 5);
     if (s.kind === "relic") gainRelic(s.id);
+    if (s.kind === "card") S.deck.push(s.id);
     if (s.kind === "cure") S.poison = 0;
     S.gold -= s.price; stat().spent += s.price; s.sold = true; say(tr("The peddler pockets your coins.", "El buhonero se guarda tus monedas.")); fx("gold");
     save(); render();
@@ -1650,17 +1760,27 @@ function renderFight() {
       <span class="it">${line}</span>
       <span class="sts">${m.trait ? `<span class="chip" style="color:${TRAITS[m.trait].col}">${TRAITS[m.trait].name.toLowerCase()}</span>` : ""}${statusChips(m.st)}${pas.map(p => `<span class="chip" style="color:var(--frost)">${p}</span>`).join("")}</span></span></button>`;
   }).join("");
-  const t = target(), sd0 = atkVal() * (S.hero === "rogue" && room.firstStrike ? 2 : 1) * (has("glass") ? 2 : 1);
-  const sd = (S.st.weak ? Math.ceil(sd0 / 2) : sd0) * (S.mortify ? 3 : 1) + S.riposte;
+  const t = target(), sd = strikePreview();
   const sk = SKILLS[HEROES[S.hero].skill];
   const tIt = intentOf(t);
   const heavyComing = alive().some(m => !m.st.stun && intentOf(m) === "heavy");
   let cmds = "";
   if (S.st.stun) cmds = cmd("recover", tr("Shake it off", "Sacudirse"), tr("you are stunned this turn", "estás aturdido este turno"), { hot: true });
-  else {
+  else if (isDeck()) {
+    cmds += `<div class="handhd"><span>${tr("Your hand", "Tu mano")}</span><span>${tr(`draw ${room.draw.length} · discard ${room.disc.length}`, `mazo ${room.draw.length} · descarte ${room.disc.length}`)}</span></div>`;
+    room.hand.forEach((c, i) => {
+      const off = cardOff(c), guard = !!CARDS[c].guard;
+      const desc = off && CARDS[c].guard ? tr("the Glass Sword forbids it", `${the_(RELICS.glass)} lo prohíbe`) : CARDS[c].d();
+      cmds += cmd("card", CARDS[c].name, desc, { arg: i, cls: "card", off, hot: !off && (guard ? heavyComing : (!heavyComing && tIt !== "evade" && c !== "feint" && c !== "bandage")) });
+    });
+    if (room.hand.every(cardOff)) cmds += cmd("pass", tr("Pass", "Pasar"), tr("nothing to play: wait for the next hand", "nada que jugar: espera la próxima mano"), { hot: true });
+    cmds += cmd("skill", sk.name, sk.d(), { cls: "skill", off: sk.once && S.skillUsed });
+  } else {
     cmds += cmd("strike", tr(`Strike${room.mons.length > 1 ? ` the ${MB(t).name}` : ""}`, `Golpear${room.mons.length > 1 ? ` ${al_(MB(t))}` : ""}`), tr(`deal ${sd}${has("dice") ? " (roll)" : ""}${t.st.bleed ? ` +${t.st.bleed} bleed` : ""}`, `inflige ${sd}${has("dice") ? " (tirada)" : ""}${t.st.bleed ? ` +${t.st.bleed} sangrado` : ""}`), { hot: !heavyComing && tIt !== "evade" });
     cmds += cmd("guard", tr("Guard", "Cubrirse"), has("glass") ? tr("the Glass Sword forbids it", `${the_(RELICS.glass)} lo prohíbe`) : tr(`block ${2 + defVal() * 3} per hit`, `bloquea ${2 + defVal() * 3} por golpe`), { hot: heavyComing, off: has("glass") });
     cmds += cmd("skill", sk.name, sk.d(), { cls: "skill", off: (sk.once && S.skillUsed) || (HEROES[S.hero].skill === "brew" && S.items.length >= cap()) || (HEROES[S.hero].skill === "flare" && S.oil < 2 && !has("blood")) });
+  }
+  if (!S.st.stun) {
     for (const id of [...new Set(S.items)]) if (id !== "smoke") cmds += cmd("item", `${tr("Use", "Usar")} ${ITEMS[id].name.toLowerCase()}`, ITEMS[id].txt, { arg: id });
     if (S.items.includes("smoke") && !boss) cmds += cmd("smoke", tr("Throw smoke", "Lanzar humo"), tr("escape free", "escapa gratis"));
     if (room.fresh && !boss) cmds += cmd("sneak", tr("Sneak past", "Escabullirse"), tr(`${sneakCost()} ${has("blood") ? "health" : "oil"}, no fight, no reward`, `${sneakCost()} de ${has("blood") ? "vida" : "aceite"}, sin botín`));
@@ -1690,15 +1810,16 @@ function renderRoom() {
     acts = cmd("open", tr("Wade in", "Meterse al agua"), tr("gold and a relic", "oro y una reliquia"), { hot: true });
   } else if (r.type === "fire") {
     [g, col, name, body] = ["¤", "#ff8a3d", tr("Campfire", "Fogata"), tr("The embers are still warm. Either choice cures poison.", "Las brasas siguen tibias. Cualquiera de las dos opciones cura el veneno.")];
-    acts = cmd("rest", tr("Rest", "Descansar"), tr(`heal up to ${S.asc >= 4 ? 7 : 10}`, `cura hasta ${S.asc >= 4 ? 7 : 10}`), { hot: S.hp < S.maxHp * 0.6 }) + cmd("refill", tr("Refuel", "Recargar"), tr("up to 5 oil", "hasta 5 de aceite"), { hot: S.oil < S.maxOil * 0.5 });
+    acts = cmd("rest", tr("Rest", "Descansar"), tr(`heal up to ${S.asc >= 4 ? 7 : 10}`, `cura hasta ${S.asc >= 4 ? 7 : 10}`), { hot: S.hp < S.maxHp * 0.6 }) + cmd("refill", tr("Refuel", "Recargar"), tr("up to 5 oil", "hasta 5 de aceite"), { hot: S.oil < S.maxOil * 0.5 })
+      + (isDeck() ? cmd("burn", tr("Burn a card", "Quemar una carta"), S.deck.length > MIN_DECK ? tr("remove one card from your deck", "quita una carta de tu mazo") : tr(`your deck can't go below ${MIN_DECK}`, `tu mazo no puede bajar de ${MIN_DECK}`), { off: S.deck.length <= MIN_DECK }) : "");
   } else if (r.type === "shrine") {
     [g, col, name, body] = ["_", "#8cc6dc", tr("Shrine", "Santuario"), tr("Three offerings are carved into the stone. Choose one.", "Hay tres ofrendas talladas en la piedra. Elige una.")];
     acts = cmd("might", tr("Blood", "Sangre"), tr("+1 attack, −3 max hp", "+1 ataque, −3 vida máx.")) + cmd("ward", tr("Light", "Luz"), tr("+1 block, −3 max oil", "+1 bloqueo, −3 aceite máx.")) + cmd("vigor", tr("Prayer", "Plegaria"), tr("+4 max hp", "+4 vida máx."));
   } else if (r.type === "shop") {
     [g, col, name, body] = ["P", "#d9b44a", tr("Peddler", "Buhonero"), tr(`You have <b class="gold">${S.gold} gold</b>.${cap() ? "" : " The Penitent carries no items."}`, `Tienes <b class="gold">${S.gold} de oro</b>.${cap() ? "" : " El Penitente no lleva objetos."}`)];
     acts = r.stock.map((s, i) => {
-      const label = s.kind === "item" ? ITEMS[s.id].name : s.kind === "oil" ? tr("Flask of oil", "Frasco de aceite") : s.kind === "cure" ? tr("Cure poison", "Curar veneno") : RELICS[s.id].name;
-      const d = s.kind === "item" ? ITEMS[s.id].txt : s.kind === "oil" ? tr("+5 oil", "+5 de aceite") : s.kind === "cure" ? tr("clear all poison", "elimina todo el veneno") : RELICS[s.id].txt;
+      const label = s.kind === "item" ? ITEMS[s.id].name : s.kind === "oil" ? tr("Flask of oil", "Frasco de aceite") : s.kind === "cure" ? tr("Cure poison", "Curar veneno") : s.kind === "card" ? `${tr("Card", "Carta")}: ${CARDS[s.id].name}` : RELICS[s.id].name;
+      const d = s.kind === "item" ? ITEMS[s.id].txt : s.kind === "oil" ? tr("+5 oil", "+5 de aceite") : s.kind === "cure" ? tr("clear all poison", "elimina todo el veneno") : s.kind === "card" ? CARDS[s.id].d() : RELICS[s.id].txt;
       return cmd("buy", `${label} <span class="gold">${tr(`${s.price}g`, `${s.price} oro`)}</span>`, s.sold ? tr("sold", "vendido") : d, { arg: i, off: s.sold || S.gold < s.price || (s.kind === "item" && !cap()) });
     }).join("") + cmd("leave", tr("Move on", "Seguir"), tr("back to the map", "volver al mapa"));
   } else if (r.type === "event") {
@@ -1722,7 +1843,7 @@ function render() {
   const st = [S.poison ? `<span class="chip" style="color:#9fd35f">${tr("poison", "veneno")} ${S.poison}</span>` : "", S.st.burn ? `<span class="chip" style="color:#ef6b3a">${tr("burn", "quema")} ${S.st.burn}</span>` : "", S.st.stun ? `<span class="chip" style="color:#8cc6dc">${tr("stunned", "aturdido")}</span>` : "", S.st.weak ? `<span class="chip" style="color:#c3a8f0">${tr("weak", "débil")}</span>` : ""].join("");
   $("line2").innerHTML = `<span>${tr("atk", "atq")} <b>${atkVal()}</b></span><span>${tr("block", "bloq")} <b>${defVal()}</b></span><span>${tr("gold", "oro")} <b class="gold">${S.gold}</b></span><span style="color:${HEROES[S.hero].col}">@ ${HEROES[S.hero].name}</span>${st}`;
   document.documentElement.style.setProperty("--light", `${38 + (has("blood") ? 1 : S.oil / S.maxOil) * 48}%`);
-  if (S.phase === "map" || S.phase === "relic" || S.phase === "over") renderMap();
+  if (S.phase === "map" || S.phase === "relic" || S.phase === "card" || S.phase === "over") renderMap();
   else if (S.room && S.room.type === "fight") renderFight();
   else if (S.room) renderRoom();
   $("log").innerHTML = S.msgs.map(m => `<div>${m}</div>`).join("");
@@ -1731,8 +1852,9 @@ function render() {
     return `<button data-tip="item:${id}"><span class="pg" style="color:${ITEMS[id].col}">${ITEMS[id].g}</span>${ITEMS[id].name}</button>`;
   }).join("");
   const relics = S.relics.map(r => `<button data-tip="relic:${r}"><span class="pg" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span>${RELICS[r].name}</button>`).join("");
-  $("pack").innerHTML = `${cap() ? `<span class="k">${tr("Pack", "Morral")}</span>${items}` : ""}${relics ? `<span class="k">${tr("Relics", "Reliquias")}</span>${relics}` : ""}<span class="k">${tr("Skill", "Habilidad")}</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>${S.keys ? `<span class="k">${tr("Key", "Llave")}</span><span class="gold">${tr("iron key", "llave de hierro")}${S.keys > 1 ? ` ×${S.keys}` : ""}</span>` : ""}`;
+  $("pack").innerHTML = `${cap() ? `<span class="k">${tr("Pack", "Morral")}</span>${items}` : ""}${relics ? `<span class="k">${tr("Relics", "Reliquias")}</span>${relics}` : ""}${isDeck() ? `<span class="k">${tr("Deck", "Mazo")}</span><button data-tip="deck:">${S.deck.length} ${tr("cards", "cartas")}</button>` : ""}<span class="k">${tr("Skill", "Habilidad")}</span><span class="spell">${SKILLS[HEROES[S.hero].skill].name}</span>${S.keys ? `<span class="k">${tr("Key", "Llave")}</span><span class="gold">${tr("iron key", "llave de hierro")}${S.keys > 1 ? ` ×${S.keys}` : ""}</span>` : ""}`;
   if (S.phase === "relic") screen = "relic";
+  if (S.phase === "card") screen = "cards";
   renderOverlay();
   flushFx();
 }
@@ -1743,7 +1865,7 @@ function heroOk(k) { return !HEROES[k].unlock || owned(HEROES[k].unlock); }
 function dailyHero(d) { const ks = Object.keys(HEROES); return ks[hashStr("hero:" + d) % ks.length]; }
 function renderOverlay() {
   const ov = $("overlay");
-  if (screen === "none" || (S && S.phase !== "over" && S.phase !== "relic" && screen === "relic")) { ov.hidden = true; return; }
+  if (screen === "none" || (S && S.phase !== "over" && ((S.phase !== "relic" && screen === "relic") || (S.phase !== "card" && screen === "cards")))) { ov.hidden = true; return; }
   keyN = 0;
   let h = "";
   if (screen === "title") h = titleHTML();
@@ -1753,6 +1875,7 @@ function renderOverlay() {
   else if (screen === "backup") h = backupHTML();
   else if (screen === "seed") h = seedHTML();
   else if (screen === "relic") h = relicHTML();
+  else if (screen === "cards") h = cardsHTML();
   else if (screen === "over") h = overHTML();
   $("panel").innerHTML = h;
   if (ov.hidden) { ov.hidden = false; ov.scrollTop = 0; }
@@ -1895,6 +2018,16 @@ function codexHTML() {
 function relicHTML() {
   return `<div class="sec">${tr("Spoils", "Botín")}</div><h2>${tr("Take one relic", "Toma una reliquia")}</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">${tr("changes how you play", "cambia tu forma de jugar")}</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
 }
+function cardsHTML() {
+  const p = S.cardPick, take = p.mode === "take";
+  const rows = take ? p.opts.map((c, i) => [i, c, 0]) : [...new Set(S.deck)].map(c => [S.deck.indexOf(c), c, S.deck.filter(x => x === c).length]);
+  return `<div class="sec">${take ? tr("Spoils", "Botín") : tr("Campfire", "Fogata")}<span>${tr(`deck: ${S.deck.length} cards`, `mazo: ${S.deck.length} cartas`)}</span></div>
+    <h2>${take ? tr("Add a card to your deck", "Añade una carta a tu mazo") : tr("Burn a card", "Quema una carta")}</h2>
+    <p>${take ? tr("Every card you add makes the others come up less often. Skipping is often right.", "Cada carta que añades hace que las demás salgan menos. A menudo conviene no tomar ninguna.") : tr(`Remove one card for good. A thinner deck draws its best cards more often. It can't go below ${MIN_DECK}.`, `Quita una carta para siempre. Un mazo más fino roba sus mejores cartas más a menudo. No puede bajar de ${MIN_DECK}.`)}</p>
+    <p>${deckSummary()}</p>
+    <div>${rows.map(([i, c, n]) => { const k = K(); return `<button class="pick" data-card="${i}" data-k="${k}"><span class="g" style="color:var(--flame)">▮</span><span><b>${k}. ${CARDS[c].name}${n > 1 ? ` <span style="color:var(--dim);font-weight:400">×${n}</span>` : ""}</b><div class="d">${CARDS[c].d()}</div></span><span></span></button>`; }).join("")}</div>
+    <button class="ghost-btn" data-card="skip">${take ? tr("Take nothing", "No tomar nada") : tr("Keep every card", "Quedarme con todas")}</button>`;
+}
 function shareText() {
   return `Lantern Deep${S.daily ? ` · ${tr("daily", "diario")} ${S.daily}` : ` · ${S.wild ? tr("wild · ", "salvaje · ") : ""}${tr("seed", "semilla")} ${seedCode(S.seed, S.wild)}`}${S.dname ? `\n${S.dname}${(S.omens || []).length ? ` (${S.omens.map(k => OMENS[k].name).join(", ")})` : ""}` : ""}\n${HEROES[S.hero].name}${S.asc ? ` · asc ${S.asc}` : ""} · ${S.won ? tr(`beat ${MONSTERS[S.boss].name}`, `venció ${al_(MONSTERS[S.boss])}`) : tr(`fell on floor ${S.row}`, `cayó en el piso ${S.row}`)} · ${S.score} pts\n${S.path}`;
 }
@@ -1937,6 +2070,7 @@ function startDaily() {
 function handle(b) {
   if (!b || b.disabled) return;
   const ds = b.dataset;
+  if (ds.tip === "deck:") { $("tip").textContent = `${tr("Deck", "Mazo")}: ${deckSummary()}`; return; }
   if (ds.tip) { const [kind, id] = ds.tip.split(":"); const d = kind === "item" ? ITEMS[id] : RELICS[id]; $("tip").textContent = `${d.name}: ${d.txt}`; return; }
   if (ds.go) {
     if (ds.go === "share") return shareResult();
@@ -1949,6 +2083,7 @@ function handle(b) {
   if (ds.buy) { const u = UNLOCKS.find(x => x.id === ds.buy); if (u && !owned(u.id) && meta.embers >= u.cost && (!u.req || owned(u.req))) { meta.embers -= u.cost; meta.unl[u.id] = 1; saveMeta(); fx("relic"); flushFx(); } return renderOverlay(); }
   if (ds.hero) { if (!heroOk(ds.hero)) return; newRun(ds.hero, { asc: pendingWild ? 0 : pendingAsc, seed: pendingSeed, wild: pendingWild }); pendingSeed = null; screen = "none"; return render(); }
   if (ds.relic) { screen = "none"; return pickRelic(ds.relic); }
+  if (ds.card !== undefined) { screen = "none"; return pickCard(ds.card); }
   if (ds.act && ds.act.startsWith("t-")) {
     const a = ds.act.slice(2);
     if (a === "resume") { S = store.get(RUN, null); screen = "none"; return render(); }
