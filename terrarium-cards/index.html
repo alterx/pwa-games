@@ -37,6 +37,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
+  margin: 0;
   background: var(--ground);
   color: var(--lichen);
   font-family: var(--f-body);
@@ -51,12 +52,13 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--amber); out
 
 #app {
   height: 100%;
-  max-width: 560px;
+  max-width: 660px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-block: 10px;
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+  padding-bottom: 10px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
@@ -64,45 +66,63 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--amber); out
 /* Top bar */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .week { font-family: var(--f-display); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.01em; }
-.week small { font-family: var(--f-body); font-weight: 400; font-size: 0.8rem; color: var(--mute); margin-left: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
 .stats { display: flex; gap: 12px; align-items: center; font-family: var(--f-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .hearts { letter-spacing: 2px; }
-/* Spanish labels run longer; tighten the top bar a touch so it stays on one row on ~400px phones. */
-html[lang="es"] .stats { gap: 8px; }
-html[lang="es"] .week small { letter-spacing: 0.02em; margin-left: 5px; }
+.hearts .lost { opacity: .3; filter: grayscale(1); }
+/* The year: four seasons of three weeks. */
+.track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.season { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; font-size: 0.72rem; color: var(--mute); }
+.season span { grid-column: 1 / -1; }
+.season.now span { color: var(--lichen); font-weight: 700; }
+.season i { height: 4px; border-radius: 2px; background: var(--glass-2); }
+.season i.done { background: var(--moss); }
+.season i.now { background: var(--amber); }
 .icon-btn { background: var(--glass); border: 1px solid var(--glass-2); border-radius: 8px; padding: 4px 9px; font-size: 0.85rem; }
 
 /* Tank */
-.tank-wrap { position: relative; flex: 0 0 auto; }
-canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100%; border-radius: 18px 18px 12px 12px; background: #0b1a17; }
+.tank-wrap { position: relative; flex: 1 1 0; min-height: 170px; border-radius: 18px 18px 12px 12px; overflow: hidden; background: #0b1a17; }
+.tank-wrap::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(230, 236, 210, 0.16); pointer-events: none; }
+canvas#tank { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .gauges { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
 .gauge { background: rgba(10, 24, 21, 0.72); border: 1px solid rgba(230, 236, 210, 0.14); border-radius: 999px; padding: 2px 9px; font-family: var(--f-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-.gauge b { font-weight: 500; color: var(--amber); }
+.gauge b { font-weight: 500; }
+.gauge.warn { border-color: var(--rust); }
+.gauge.warn b { color: var(--rust); }
+.next { color: var(--lichen); font-weight: 700; }
 .toast { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: var(--lichen); color: var(--ink); border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; font-weight: 700; max-width: 92%; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .toast.show { opacity: 1; }
 
 /* Census */
-.census { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
-.row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; font-size: 0.85rem; min-height: 26px; }
-.row .em { font-size: 1.05rem; text-align: center; }
-.row .nm { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.row .nm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar { position: relative; height: 5px; background: var(--glass-2); border-radius: 3px; overflow: hidden; }
-.bar .band { position: absolute; top: 0; bottom: 0; background: rgba(143, 196, 106, 0.28); }
-.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--mute); border-radius: 3px; transition: width .4s; }
-.row.ok .fill { background: var(--moss); }
-.row.hi .fill { background: var(--amber); }
-.row.lo .fill { background: var(--rust); }
-.row .ct { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; text-align: right; min-width: 3.6em; }
+.census { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 0.85rem; }
+.row .em { font-size: 1.15rem; text-align: center; }
+.row .nm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.row .ln { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.row .ln > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The green stretch is the healthy range; the marker is where the population sits now. */
+.bar { position: relative; height: 6px; background: var(--glass-2); border-radius: 3px; }
+.bar .band { position: absolute; top: 0; bottom: 0; background: #527f48; border-radius: 3px; }
+.bar .mark { position: absolute; top: -3px; width: 6px; height: 12px; margin-left: -3px; border-radius: 3px; background: var(--moss); box-shadow: 0 0 0 2px var(--ground); transition: left .4s; }
+.bar .ghost { background: var(--lichen); }
+.row.ok .ct b { color: var(--moss); }
+.row.hi .mark, .row.lo .mark { background: var(--amber); }
+.row.hi .ct b, .row.lo .ct b { color: var(--amber); }
+.row .ct { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; white-space: nowrap; }
+.row .ct b { font-weight: 500; font-size: 0.92rem; }
+.row .rng { color: var(--mute); font-size: 0.72rem; }
+@media (max-width: 479px) { .row .rng { display: none; } }
 .up { color: var(--moss); } .down { color: var(--rust); }
 .row.dead { opacity: 0.4; }
-.log { font-size: 0.8rem; color: var(--mute); min-height: 2.4em; line-height: 1.35; }
+.log { font-size: 0.85rem; color: var(--mute); min-height: 1.35em; line-height: 1.35; }
 .log b { color: var(--lichen); font-weight: 700; }
 
 /* Hand */
-.dock { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.energy { display: flex; gap: 5px; align-items: center; font-size: 0.75rem; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+.dock { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dock-head { display: flex; align-items: center; gap: 8px; }
+.resources { display: grid; gap: 3px; margin-right: auto; }
+.undo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: none; border: 1px solid #2d5a4f; border-radius: 999px; min-width: 42px; min-height: 42px; padding: 8px 14px; font-size: 0.88rem; white-space: nowrap; }
+@media (max-width: 479px) { .undo-btn { padding: 8px; } .undo-btn span:last-child { display: none; } }
+.energy { display: flex; gap: 5px; align-items: center; font-size: 0.88rem; }
 .pip { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--amber); }
 .pip.on { background: var(--amber); }
 .deckinfo { font-family: var(--f-mono); font-size: 0.75rem; color: var(--mute); }
@@ -116,8 +136,9 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
   transition: transform .15s, opacity .15s;
   position: relative;
 }
-.card:active { transform: translateY(2px); }
-.card.cant { opacity: 0.45; }
+@media (hover: hover) { .card:not(.cant):hover { transform: translateY(-4px); } }
+.card:not(.cant):active { transform: translateY(2px); }
+.card.cant { opacity: 0.5; cursor: not-allowed; }
 .card .cost { position: absolute; top: 7px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: var(--ink); font-family: var(--f-mono); font-size: 0.8rem; display: grid; place-items: center; }
 .card .kind { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: #5b6b5f; }
 .card .big { font-size: 1.7rem; line-height: 1; }
@@ -127,11 +148,14 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 .card.k-weather { background: #dbe7ea; }
 .card.k-tool { background: #ece2cf; }
 .end-btn { white-space: nowrap; background: var(--moss); color: var(--ink); border: none; border-radius: 999px; padding: 10px 18px; font-family: var(--f-display); font-weight: 800; font-size: 1rem; }
+.end-btn { border: 1px solid var(--moss); transition: background .15s, color .15s; }
+/* Quieter while there is still something to play; solid once the week is spent. */
+.end-btn.early { background: var(--glass-2); color: var(--lichen); }
 .end-btn:disabled { opacity: .5; }
 
 /* Overlays */
 [hidden] { display: none !important; }
-.overlay { position: fixed; inset: 0; background: rgba(8, 18, 16, 0.92); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 20;
+.overlay { position: fixed; inset: 0; background: var(--ground); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 20;
   padding-top: calc(env(safe-area-inset-top, 0px) + 24px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .panel { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; }
@@ -169,8 +193,19 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 
 @media (max-height: 700px) {
   .card { min-height: 128px; flex-basis: 106px; }
+  .tank-wrap { min-height: 140px; }
   .card .big { font-size: 1.4rem; }
-  canvas#tank { aspect-ratio: 16 / 8.5; }
+}
+/* Room for a full hand of five without scrolling. */
+@media (min-width: 620px) { .hand .card { flex-basis: calc((100% - 32px) / 5); } }
+/* Wide screens: the jar on the left, its census beside it. */
+@media (min-width: 900px) {
+  #app { max-width: 1040px; display: grid; gap: 12px 24px;
+    grid-template: "top top" auto "track track" auto "tank census" auto "tank log" 1fr "dock dock" auto / minmax(0, 1fr) 300px; }
+  .top { grid-area: top; } .track { grid-area: track; } .tank-wrap { grid-area: tank; } .log { grid-area: log; } .dock { grid-area: dock; }
+  .census { grid-area: census; grid-template-columns: 1fr; gap: 16px; }
+  .row { font-size: 0.95rem; }
+  .hand { padding-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
@@ -179,22 +214,24 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 
 <div id="app">
   <div class="top">
-    <div class="week" id="weekLabel">Week 1 <small>Spring</small></div>
+    <div class="week" id="weekLabel">Week 1/12</div>
     <div class="stats">
-      <span class="hearts" id="hearts" aria-label="Lives" data-a="lives"></span>
+      <span class="hearts" id="hearts" role="img"></span>
       <span id="score">0 pts</span>
       <button class="icon-btn" id="menuBtn" aria-label="Open menu" data-a="openMenu" data-t="menu">Menu</button>
     </div>
   </div>
 
+  <div class="track" id="track" aria-hidden="true"></div>
+
   <div class="tank-wrap">
     <canvas id="tank" aria-label="The terrarium" data-a="tankLabel"></canvas>
     <div class="gauges">
-      <span class="gauge"><span data-t="water">Water</span> <b id="gWater">6</b>/10</span>
-      <span class="gauge"><span data-t="light">Light</span> <b id="gLight">6</b>/10</span>
-      <span class="gauge"><span data-t="soil">Soil</span> <b id="gSoil">5</b>/10</span>
+      <span class="gauge" id="gWater"><span data-t="water">Water</span> <b></b>/10<span class="next"></span></span>
+      <span class="gauge" id="gLight"><span data-t="light">Light</span> <b></b>/10<span class="next"></span></span>
+      <span class="gauge" id="gSoil"><span data-t="soil">Soil</span> <b></b>/10<span class="next"></span></span>
     </div>
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" role="status"></div>
   </div>
 
   <div class="census" id="census"></div>
@@ -202,8 +239,11 @@ canvas#tank { display: block; width: 100%; aspect-ratio: 16 / 10; max-width: 100
 
   <div class="dock">
     <div class="dock-head">
-      <div class="energy" id="energy"></div>
-      <span class="deckinfo" id="deckinfo"></span>
+      <div class="resources">
+        <div class="energy" id="energy"></div>
+        <span class="deckinfo" id="deckinfo"></span>
+      </div>
+      <button class="undo-btn" id="undoBtn" aria-label="Undo" data-a="undo" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h10a6 6 0 0 1 0 12H9"/></svg><span data-t="undo">Undo</span></button>
       <button class="end-btn" id="endBtn" data-t="endWeek">End week</button>
     </div>
     <div class="hand" id="hand"></div>
@@ -276,9 +316,9 @@ const I18N = {
     docTitle: "Terrarium Cards",
     metaDesc: "Keep a tiny glass ecosystem in balance for four seasons by playing species and weather cards.",
     lives: "Lives", menu: "Menu", openMenu: "Open menu", tankLabel: "The terrarium",
-    water: "Water", light: "Light", soil: "Soil", endWeek: "End week",
+    water: "Water", light: "Light", soil: "Soil", endWeek: "End week", undo: "Undo", undone: "Card back in your hand",
     seasons: ["Spring", "Summer", "Autumn", "Winter"],
-    weekLabel: (w, season, total) => `Week ${w}<small>${season} · of ${total}</small>`,
+    weekLabel: (w, total) => `Week ${w}/${total}`,
     pts: n => `${n} pts`,
     energy: "Energy",
     deckInfo: (d, u) => `deck ${d} · used ${u}`,
@@ -352,10 +392,10 @@ const I18N = {
     docTitle: "Terrarium Cards",
     metaDesc: "Mantén en equilibrio un pequeño ecosistema de cristal durante cuatro estaciones jugando cartas de especies y de clima.",
     lives: "Vidas", menu: "Menú", openMenu: "Abrir menú", tankLabel: "El terrario",
-    water: "Agua", light: "Luz", soil: "Suelo", endWeek: "Pasar semana",
+    water: "Agua", light: "Luz", soil: "Suelo", endWeek: "Pasar semana", undo: "Deshacer", undone: "La carta volvió a tu mano",
     seasons: ["Primavera", "Verano", "Otoño", "Invierno"],
     seasonsThe: ["la primavera", "el verano", "el otoño", "el invierno"],
-    weekLabel: (w, season, total) => `Semana ${w}/${total}<small>${season}</small>`,
+    weekLabel: (w, total) => `Semana ${w}/${total}`,
     pts: n => `${n} pts`,
     energy: "Energía",
     deckInfo: (d, u) => `mazo ${d} · usadas ${u}`,
@@ -499,7 +539,7 @@ function drawCards(n) {
 }
 const seasonIdx = () => Math.min(3, Math.floor((S.week - 1) / 3));
 const season = () => SEASONS[seasonIdx()];
-const light = () => clamp(season().light + S.env.lightMod, 0, 10);
+const light = (E = S.env) => clamp(season().light + E.lightMod, 0, 10);
 const plantK = () => 18 + S.env.soil * 3;
 
 // ---------- Simulation (one week) ----------
@@ -599,34 +639,52 @@ function randomEvent(st) {
 // ---------- Actions ----------
 function canPlay(id) { return S.phase === "play" && CARDS[id].cost <= S.energy; }
 
+// What a card does to the jar. Drawing cards is handled by playCard, so this can also run on a copy for previews.
+function applyCard(st, id) {
+  const c = CARDS[id], E = st.env, P = st.pop;
+  if (c.kind === "species") { P[c.sp] += c.n; return; }
+  switch (id) {
+    case "rain": E.water = clamp(E.water + 3, 0, 10); break;
+    case "mister": E.water = clamp(E.water + 1, 0, 10); break;
+    case "dew": E.water = clamp(E.water + 2, 0, 10); break;
+    case "sunlamp": E.lightMod += 3; break;
+    case "shade": E.lightMod -= 3; break;
+    case "compost": E.soil = clamp(E.soil + 3, 0, 10); break;
+    case "prune": ["moss", "fern", "bloom"].forEach(k => P[k] *= 0.7); E.soil = clamp(E.soil + 1, 0, 10); break;
+    case "pick": ["snail", "beetle"].forEach(k => P[k] *= 0.6); break;
+    case "rehome": ["frog", "spider"].forEach(k => P[k] *= 0.6); break;
+    case "hibernate": st.quiet = true; break;
+  }
+}
+const CARD_DRAWS = { dew: 1, notes: 2 };
+// Snapshots of S from before each card this week. Only S is restored, so an entry belongs to one S lineage.
+let undos = [];
+
 function playCard(i) {
   const id = S.hand[i], c = CARDS[id];
   if (!canPlay(id)) { toast(c.cost > S.energy ? t("noEnergy") : ""); return; }
+  // Drawing reveals new cards, so anything up to that point can't be taken back.
+  if (CARD_DRAWS[id]) undos = []; else undos.push(JSON.stringify(S));
   S.energy -= c.cost;
   S.hand.splice(i, 1); S.discard.push(id);
-  const E = S.env, P = S.pop;
-  let msg = "";
-  if (c.kind === "species") { P[c.sp] += c.n; S.everSeen[c.sp] = 1; msg = t("addSpecies", c.n, c.sp); }
-  else switch (id) {
-    case "rain": E.water = clamp(E.water + 3, 0, 10); msg = t("fx")[id]; break;
-    case "mister": E.water = clamp(E.water + 1, 0, 10); msg = t("fx")[id]; break;
-    case "sunlamp": E.lightMod += 3; msg = t("fx")[id]; break;
-    case "shade": E.lightMod -= 3; msg = t("fx")[id]; break;
-    case "compost": E.soil = clamp(E.soil + 3, 0, 10); msg = t("fx")[id]; break;
-    case "prune": ["moss", "fern", "bloom"].forEach(k => P[k] *= 0.7); E.soil = clamp(E.soil + 1, 0, 10); msg = t("fx")[id]; break;
-    case "pick": ["snail", "beetle"].forEach(k => P[k] *= 0.6); msg = t("fx")[id]; break;
-    case "rehome": ["frog", "spider"].forEach(k => P[k] *= 0.6); msg = t("fx")[id]; break;
-    case "dew": E.water = clamp(E.water + 2, 0, 10); drawCards(1); msg = t("fx")[id]; break;
-    case "notes": drawCards(2); msg = t("fx")[id]; break;
-    case "hibernate": S.quiet = true; msg = t("fx")[id]; break;
-  }
-  toast(msg);
+  applyCard(S, id);
+  if (c.kind === "species") S.everSeen[c.sp] = 1;
+  if (CARD_DRAWS[id]) drawCards(CARD_DRAWS[id]);
+  toast(c.kind === "species" ? t("addSpecies", c.n, c.sp) : t("fx")[id]);
   spawnSprites();
   saveRun(); render();
 }
 
+function undoCard() {
+  if (!undos.length || S.phase !== "play") return;
+  S = JSON.parse(undos.pop());
+  toast(t("undone"));
+  spawnSprites(); saveRun(); render();
+}
+
 function endWeek() {
   if (S.phase !== "play") return;
+  undos = [];
   simulate(S);
   const ev = randomEvent(S);
   // Extinctions
@@ -641,7 +699,7 @@ function endWeek() {
   if (ev) parts.push(["logEvent", ev]);
   if (lost.length) parts.push(["logExtinct", lost]);
   S.log = parts;
-  if (lost.length) toast(t("wentExtinct", lost.map(k => SPECIES[k].em)));
+  toast(lost.length ? t("wentExtinct", lost.map(k => SPECIES[k].em)) : t("pts", `+${nf(pts)}`));
 
   S.discard.push(...S.hand); S.hand = [];
   S.quiet = false;
@@ -688,7 +746,7 @@ function cardHTML(id, extra = "") {
   const c = CARDS[id];
   const sp = c.kind === "species" ? SPECIES[c.sp] : null;
   const kindLabel = t("kinds")[c.kind === "species" ? sp.lvl : c.kind];
-  return `<button class="card k-${c.kind} ${extra}" data-id="${id}">
+  return `<button class="card k-${c.kind} ${extra}" data-id="${id}"${extra === "cant" ? ' aria-disabled="true"' : ""}>
     <span class="cost">${c.cost}</span>
     <span class="kind">${kindLabel}</span>
     <span class="big">${sp ? sp.em : c.em}</span>
@@ -707,30 +765,56 @@ function render() {
 const fmt1 = v => nf(Math.round(v * 10) / 10, { maximumFractionDigits: 1 });
 function renderBoard() {
   if (!S) return;
-  $("weekLabel").innerHTML = t("weekLabel", Math.min(S.week, WEEKS), t("seasons")[seasonIdx()], WEEKS);
-  $("hearts").textContent = "🍃".repeat(Math.max(0, S.hearts)) + "·".repeat(Math.max(0, 3 - S.hearts));
+  const week = Math.min(S.week, WEEKS), now = seasonIdx();
+  $("weekLabel").textContent = t("weekLabel", week, WEEKS);
+  $("track").innerHTML = t("seasons").map((name, s) => `<div class="season ${s === now ? "now" : ""}"><span>${name}</span>${
+    [1, 2, 3].map(i => { const w = s * 3 + i; return `<i class="${w < week ? "done" : w === week ? "now" : ""}"></i>`; }).join("")}</div>`).join("");
+  const lives = Math.max(0, S.hearts);
+  $("hearts").innerHTML = "🍃".repeat(lives) + `<span class="lost">${"🍃".repeat(3 - lives)}</span>`;
+  $("hearts").setAttribute("aria-label", `${t("lives")}: ${lives}/3`);
   $("score").textContent = t("pts", nf(S.score));
-  $("gWater").textContent = fmt1(S.env.water);
-  $("gLight").textContent = nf(light());
-  $("gSoil").textContent = fmt1(S.env.soil);
-
-  const rows = ORDER.filter(k => S.everSeen[k] || S.pop[k] > 0 || isUnlocked(k)).map(k => {
-    const sp = SPECIES[k], v = S.pop[k], pv = S.prev[k];
-    const max = sp.band[1] * 1.6;
-    const cls = v < 0.5 ? (S.everSeen[k] ? "dead" : "dead") : v < sp.band[0] ? "lo" : v > sp.band[1] ? "hi" : "ok";
-    const d = v - pv;
-    const arrow = Math.abs(d) < 0.3 ? "" : d > 0 ? `<span class="up">▲</span>` : `<span class="down">▼</span>`;
-    return `<div class="row ${cls}"><span class="em">${sp.em}</span>
-      <span class="nm"><span>${spName(k)}</span><span class="bar"><span class="band" style="left:${sp.band[0] / max * 100}%;width:${(sp.band[1] - sp.band[0]) / max * 100}%"></span><span class="fill" style="width:${clamp(v / max, 0, 1) * 100}%"></span></span></span>
-      <span class="ct">${arrow} ${v < 0.5 ? "—" : Math.round(v)}</span></div>`;
-  });
-  $("census").innerHTML = rows.join("");
+  renderStatus();
   $("log").innerHTML = logHTML(S.log);
 
   $("energy").innerHTML = t("energy") + " " + Array.from({ length: ENERGY }, (_, i) => `<span class="pip ${i < S.energy ? "on" : ""}"></span>`).join("");
   $("deckinfo").textContent = t("deckInfo", S.draw.length, S.discard.length);
   $("hand").innerHTML = S.hand.map(id => cardHTML(id, canPlay(id) ? "" : "cant")).join("");
+  $("undoBtn").hidden = !undos.length || S.phase !== "play";
   $("endBtn").disabled = S.phase !== "play";
+  $("endBtn").classList.toggle("early", S.hand.some(canPlay));
+}
+
+// Whole-number count that never rounds across the edge of the healthy range (7.6 of 8–26 reads 7, not 8).
+const shown = (v, [lo, hi]) => v < 0.5 ? 0 : v < lo ? Math.min(Math.round(v), lo - 1) || 1 : v > hi ? Math.max(Math.round(v), hi + 1) : Math.round(v);
+
+// Gauges and census. With a card id, also shows where that card would move things.
+function renderStatus(cardId) {
+  let after = null;
+  if (cardId) { after = { env: { ...S.env }, pop: { ...S.pop } }; applyCard(after, cardId); }
+  const gauge = (id, v, v2, warn) => {
+    const el = $(id);
+    el.querySelector("b").textContent = fmt1(v);
+    el.querySelector(".next").textContent = after && fmt1(v2) !== fmt1(v) ? ` → ${fmt1(v2)}` : "";
+    el.classList.toggle("warn", warn);
+  };
+  const E = S.env, E2 = after ? after.env : E;
+  // Plants die back below 2 water and above 9; warn a little before the drought.
+  gauge("gWater", E.water, E2.water, E.water < 3 || E.water > 9);
+  gauge("gLight", light(), light(E2), false);
+  gauge("gSoil", E.soil, E2.soil, E.soil < 2);
+
+  $("census").innerHTML = ORDER.filter(k => S.everSeen[k] || S.pop[k] > 0 || isUnlocked(k)).map(k => {
+    const sp = SPECIES[k], v = S.pop[k], [lo, hi] = sp.band;
+    const at = n => clamp(n / (hi * 1.6), 0, 1) * 100;
+    const cls = v < 0.5 ? "dead" : v < lo ? "lo" : v > hi ? "hi" : "ok";
+    const v2 = after ? after.pop[k] : v, moves = v2 !== v;
+    const d = v - S.prev[k], dn = Math.abs(shown(v, sp.band) - shown(S.prev[k], sp.band)) || "";
+    const trend = moves || Math.abs(d) < 0.3 ? "" : d > 0 ? `<span class="up">▲${dn}</span>` : `<span class="down">▼${dn}</span>`;
+    return `<div class="row ${moves ? cls.replace("dead", "") : cls}"><span class="em">${sp.em}</span>
+      <div class="nm"><div class="ln"><span>${spName(k)}</span><span class="ct">${trend} <b>${v < 0.5 ? "—" : shown(v, sp.band)}</b>${moves ? ` <span class="next">→ ${shown(v2, sp.band)}</span>` : ""} <span class="rng">${lo}–${hi}</span></span></div>
+      <div class="bar"><span class="band" style="left:${at(lo)}%;width:${at(hi) - at(lo)}%"></span>${
+        v < 0.5 ? "" : `<span class="mark" style="left:${at(v)}%"></span>`}${moves ? `<span class="mark ghost" style="left:${at(v2)}%"></span>` : ""}</div></div></div>`;
+  }).join("");
 }
 
 let toastTimer;
@@ -883,13 +967,20 @@ function showOver(won, earned) {
 const cv = $("tank"), ctx = cv.getContext("2d");
 let W = 0, H = 0, dpr = 1, sprites = [], plantSpots = [];
 function resize() {
+  const r = cv.getBoundingClientRect(), oldW = W, oldH = H;
+  if (!r.width || !r.height) return;
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  const r = cv.getBoundingClientRect();
   W = r.width; H = r.height;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const pr = rng(42); plantSpots = Array.from({ length: 80 }, () => ({ x: pr(), y: pr(), s: 0.8 + pr() * 0.5, ph: pr() * 6 }));
+  // Keep everyone on the ground when the jar changes size.
+  if (oldW) for (const s of sprites) {
+    s.x *= W / oldW; s.vx = s.vy = 0;
+    if (s.k === "spider") s.anchor *= H / oldH; else s.y = groundY(s);
+  }
   spawnSprites();
+  paintTank(performance.now());
 }
 function spawnSprites() {
   if (!S || !W) return;
@@ -903,15 +994,23 @@ function spawnSprites() {
   sprites = keep;
 }
 function soilY() { return H * 0.8; }
+const groundY = s => soilY() + s.depth * H * 0.08;
+const unit = () => clamp(Math.min(W / 400, H / 240), 0.85, 1.7); // emoji scale for this jar size
+const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"';
 function makeSprite(k) {
-  const x = 20 + Math.random() * (W - 40);
-  const s = { k, x, y: soilY() - 4, vx: 0, vy: 0, t: Math.random() * 10, dir: Math.random() < 0.5 ? -1 : 1 };
+  const s = { k, x: 20 + Math.random() * (W - 40), y: 0, depth: Math.random(), vx: 0, vy: 0, t: Math.random() * 10, dir: Math.random() < 0.5 ? -1 : 1 };
+  s.y = groundY(s);
   if (k === "spider") { s.y = H * (0.18 + Math.random() * 0.35); s.anchor = s.y; }
-  if (k === "fungi") s.y = soilY() + 2;
   return s;
 }
-function drawTank(time) {
-  if (!W) { requestAnimationFrame(drawTank); return; }
+function drawTank(time) { paintTank(time); requestAnimationFrame(drawTank); }
+function hill(base, amp, freq, phase, color) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, H * (base - amp * (Math.sin(x / W * freq + phase) + 0.4 * Math.sin(x / W * freq * 2.7 + phase))));
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+function paintTank(time) {
+  if (!W) return;
   const L = S ? light() : 6, water = S ? S.env.water : 6, soil = S ? S.env.soil : 5;
   ctx.clearRect(0, 0, W, H);
   // Light from above.
@@ -922,12 +1021,15 @@ function drawTank(time) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // Humidity haze.
   ctx.fillStyle = `rgba(180, 220, 230, ${water * 0.008})`; ctx.fillRect(0, 0, W, H);
+  // Mossy banks behind the soil, brighter with more light.
+  hill(0.62, 0.07, 5, 0.6, `hsl(160, 32%, ${9 + L * 0.8}%)`);
+  hill(0.73, 0.05, 7, 2.4, `hsl(150, 34%, ${11 + L * 1.1}%)`);
   // Soil.
   const sy = soilY();
   const soilCol = `hsl(28, ${25 + soil * 3}%, ${14 + soil * 1.2}%)`;
   ctx.fillStyle = soilCol;
   ctx.beginPath(); ctx.moveTo(0, sy);
-  for (let x = 0; x <= W; x += 12) ctx.lineTo(x, sy + Math.sin(x * 0.03) * 3);
+  for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, sy + Math.sin(x * 0.03) * 3);
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
   // Pebble layer (water reservoir) at the bottom.
   ctx.fillStyle = `rgba(90, 160, 190, ${0.15 + water * 0.04})`;
@@ -936,16 +1038,20 @@ function drawTank(time) {
   // Plants on the soil.
   if (S) {
     let idx = 0;
+    const u = unit(), plants = [];
+    ctx.fillStyle = "#fff"; // emoji inherit the fill's alpha, so it must be opaque here
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     for (const k of ["fern", "moss", "bloom"]) {
       const n = Math.min(24, Math.round(S.pop[k] * 0.9));
       for (let i = 0; i < n; i++) {
-        const p = plantSpots[(idx++ * 7) % plantSpots.length];
-        const sway = Math.sin(time / 900 + p.ph) * 1.5;
-        const size = (k === "fern" ? 26 : k === "moss" ? 18 : 20) * p.s;
-        ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
-        ctx.fillText(SPECIES[k].em, 14 + p.x * (W - 28) + sway, sy + 6 + p.y * 10);
+        plants.push({ k, p: plantSpots[(idx++ * 7) % plantSpots.length] });
       }
+    }
+    plants.sort((a, b) => a.p.y - b.p.y); // back to front
+    for (const { k, p } of plants) {
+      const sway = Math.sin(time / 900 + p.ph) * 1.5;
+      ctx.font = `${(k === "fern" ? 26 : k === "moss" ? 18 : 20) * p.s * u}px ${EMOJI_FONT}`;
+      ctx.fillText(SPECIES[k].em, 14 + p.x * (W - 28) + sway, sy + 4 + p.y * H * 0.08);
     }
     // Animals.
     for (const s of sprites) {
@@ -954,40 +1060,47 @@ function drawTank(time) {
       else if (s.k === "beetle") { s.x += s.dir * 0.6; if (Math.random() < 0.01) s.dir *= -1; }
       else if (s.k === "frog") {
         if (s.vy === 0 && Math.random() < 0.006) { s.vy = -3.2; s.vx = s.dir * 1.6; }
-        if (s.vy !== 0) { s.x += s.vx; s.y += s.vy; s.vy += 0.15; if (s.y >= sy - 4) { s.y = sy - 4; s.vy = 0; s.vx = 0; if (Math.random() < 0.3) s.dir *= -1; } }
+        if (s.vy !== 0) { s.x += s.vx; s.y += s.vy; s.vy += 0.15; if (s.y >= groundY(s)) { s.y = groundY(s); s.vy = 0; s.vx = 0; if (Math.random() < 0.3) s.dir *= -1; } }
       } else if (s.k === "spider") {
         s.y = s.anchor + Math.sin(s.t * 0.8) * 12;
         ctx.strokeStyle = "rgba(230,236,210,0.25)"; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, s.y - 10); ctx.stroke();
       }
       if (s.x < 14) { s.x = 14; s.dir = 1; } if (s.x > W - 14) { s.x = W - 14; s.dir = -1; }
-      const size = { snail: 20, beetle: 16, frog: 24, spider: 18, fungi: 18 }[s.k];
+      const size = { snail: 20, beetle: 16, frog: 24, spider: 18, fungi: 18 }[s.k] * u;
       ctx.save(); ctx.translate(s.x, s.y);
       if (s.k !== "spider" && s.k !== "fungi" && s.dir > 0) ctx.scale(-1, 1);
-      ctx.font = `${size}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+      ctx.font = `${size}px ${EMOJI_FONT}`;
       ctx.fillText(SPECIES[s.k].em, 0, 0);
       ctx.restore();
     }
   }
-  // Glass highlights.
-  ctx.strokeStyle = "rgba(230, 236, 210, 0.18)"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(W * 0.06, H * 0.1); ctx.quadraticCurveTo(W * 0.04, H * 0.4, W * 0.06, H * 0.7); ctx.stroke();
-  ctx.strokeStyle = "rgba(230, 236, 210, 0.08)"; ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.moveTo(W * 0.92, H * 0.12); ctx.lineTo(W * 0.92, H * 0.35); ctx.stroke();
-  requestAnimationFrame(drawTank);
+  // Glass highlight.
+  ctx.strokeStyle = "rgba(230, 236, 210, 0.1)"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(W - 14, H * 0.1); ctx.lineTo(W - 14, H * 0.32); ctx.moveTo(W - 14, H * 0.37); ctx.lineTo(W - 14, H * 0.4); ctx.stroke();
 }
 
 // ---------- Wiring ----------
 $("hand").addEventListener("click", e => {
   const b = e.target.closest(".card"); if (!b) return;
-  const i = [...$("hand").children].indexOf(b); playCard(i);
+  const i = [...$("hand").children].indexOf(b), byKey = b.matches(":focus-visible");
+  playCard(i);
+  // The hand is redrawn, so put keyboard focus back on the next card.
+  if (byKey) ($("hand").children[Math.min(i, S.hand.length - 1)] || $("endBtn")).focus();
 });
+// Preview a card's effect on mouse hover or keyboard focus. Touch plays straight away and has Undo instead.
+const previewFrom = e => { const b = e.target.closest(".card"); if (b && S.phase === "play") renderStatus(b.dataset.id); };
+$("hand").addEventListener("pointerover", e => { if (e.pointerType === "mouse") previewFrom(e); });
+$("hand").addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) previewFrom(e); });
+$("hand").addEventListener("pointerleave", () => renderStatus());
+$("hand").addEventListener("focusout", () => renderStatus());
+$("undoBtn").addEventListener("click", undoCard);
 $("endBtn").addEventListener("click", endWeek);
 $("menuBtn").addEventListener("click", () => { saveRun(); showTitle(); });
 $("panel").addEventListener("click", e => {
   const btn = e.target.closest("button"); if (!btn) return;
-  if (btn.id === "newBtn") { newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
-  else if (btn.id === "resumeBtn") { S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
+  if (btn.id === "newBtn") { undos = []; newRun(); spawnSprites(); render(); $("overlay").hidden = true; }
+  else if (btn.id === "resumeBtn") { undos = []; S = store.get(RUN_KEY, null); spawnSprites(); render(); if (S.phase === "play") $("overlay").hidden = true; }
   else if (btn.id === "toTitle") showTitle();
   else if (btn.id === "exportBtn") showExport();
   else if (btn.id === "copyCode") copyExport();
@@ -1000,7 +1113,7 @@ $("panel").addEventListener("click", e => {
     if (meta.seeds >= c) { meta.seeds -= c; meta.unlocked.push(k); store.set(META_KEY, meta); showTitle(); }
   } else if (btn.classList.contains("card") && S && S.phase === "draft") takeDraft(btn.dataset.id);
 });
-window.addEventListener("resize", resize);
+new ResizeObserver(resize).observe(cv); // the jar takes whatever height the rest of the screen leaves
 
 // ---------- Language switching ----------
 function applyStatic() {
