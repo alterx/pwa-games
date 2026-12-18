@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquarda+Bastarda+9&family=JetBrains+Mono:wght@500;800&family=Spline+Sans+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquarda+Bastarda+9&family=JetBrains+Mono:wght@500;800&family=Spline+Sans+Mono:wght@400;600&family=IM+Fell+English+SC&family=Alegreya:ital,wght@0,400;0,700;1,400&display=swap">
 <style>
 /* Layout: a roguelike terminal held up to lantern light. Vitals on top; the stage shows either the branching map
    (scrolls downward into the deep) or the encounter frame; message log and pack below.
@@ -233,6 +233,295 @@ pre.art .at { color: var(--flame); font-weight: 800; } pre.art .r { color: #b98b
 .jolt { animation: jolt .22s steps(3); }
 @media (max-height: 700px) { .fhead .g { font-size: 2.4rem; } .foe .g { font-size: 1.8rem; } .log { min-height: 2.6em; } }
 @media (max-width: 380px) { .top .title { display: none; } }
+/* =====================================================================
+   Modern look (body.m): woodcut print. Cream paper, black ink and one red.
+   Hard edges and offset ink shadows instead of glows, hatching for shade,
+   creatures cut from ink with fine engraved lines. Darkness creeps in from
+   the edges as hatching when the oil runs low.
+   ===================================================================== */
+#mApp { display: none; }
+.wc-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+body.m #app { display: none; }
+body.m {
+  color-scheme: light;
+  --paper: #ece3cf; --paper2: #e2d6bb; --ink: #1a1612; --red: #a8231b; --mdim: #5b5143;
+  --soot: var(--paper); --stone: var(--paper2); --stone-2: #d6c8aa; --line: var(--ink); --dim: var(--mdim);
+  --flame: var(--red); --blood: var(--red); --moss: var(--ink); --frost: var(--ink); --spell: var(--ink);
+  --f-disp: "IM Fell English SC", Georgia, serif; --f-body: "Alegreya", Georgia, serif;
+  --hard: 3px 3px 0 var(--ink);
+  --hatch: repeating-linear-gradient(-45deg, var(--ink) 0 1.1px, transparent 1.1px 4px);
+  --hatch-red: repeating-linear-gradient(-45deg, var(--red) 0 2.2px, transparent 2.2px 4.4px);
+  --hatch-ink: repeating-linear-gradient(-45deg, rgba(26, 22, 18, .7) 0 1.3px, transparent 1.3px 3.6px);
+  --halo: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper);
+  background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15px;
+}
+body.m::before { background: repeating-linear-gradient(-45deg, rgba(26, 22, 18, .6) 0 1.4px, transparent 1.4px 4.6px);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, transparent 0 calc(var(--light) - 2%), #000 calc(var(--light) + 30%));
+  mask-image: radial-gradient(ellipse at 50% 45%, transparent 0 calc(var(--light) - 2%), #000 calc(var(--light) + 30%)); }
+body.m::after { opacity: .55; mix-blend-mode: multiply; -webkit-mask-image: none; mask-image: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .22 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body.m #mApp {
+  display: flex; flex-direction: column; gap: 8px; position: relative; height: 100%; max-width: 640px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(12px, env(safe-area-inset-left, 0px));
+}
+#mApp > * { position: relative; z-index: 5; }
+svg.ic { width: 1em; height: 1em; flex: none; }
+body.m .dmg { color: var(--red); font-weight: 700; } body.m .gold { color: var(--ink); font-weight: 700; } body.m .heal { color: var(--ink); font-style: italic; }
+body.m button { color: inherit; }
+
+/* HUD */
+.m-hud { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.m-top { display: grid; grid-template-columns: 52px 1fr auto 40px; gap: 10px; align-items: center; }
+.m-port { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; display: grid; place-items: end center; background: var(--paper); border: 2px solid var(--ink); box-shadow: var(--hard); }
+.m-port .sil { width: 130%; height: 130%; margin-bottom: -26%; margin-left: -10%; }
+.m-bars { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.m-bar { position: relative; height: 21px; background: var(--paper); border: 2px solid var(--ink); overflow: hidden;
+  display: flex; align-items: center; gap: 4px; padding: 0 8px; font-family: var(--f-disp); font-size: .9rem; text-shadow: var(--halo); }
+.m-bar > i { position: absolute; inset: 0 auto 0 0; border-right: 2px solid var(--ink); transition: width .4s ease; }
+.m-bar.hp > i { background: var(--hatch-red); border-right-color: var(--red); }
+.m-bar.oil > i { background: var(--hatch-ink); }
+.m-bar > :not(i) { position: relative; }
+.m-bar b { background: var(--paper); padding: 0 1px 0 4px; margin-left: -2px; line-height: 1.15; } .m-bar small { background: var(--paper); padding-right: 4px; margin-left: -4px; line-height: 1.15; }
+.m-bar > svg { background: var(--paper); box-sizing: content-box; padding: 2px; border-radius: 50%; }
+.m-bar svg { width: 12px; height: 12px; } .m-bar.hp svg { color: var(--red); } .m-bar b { font-weight: 400; } .m-bar small { opacity: .8; }
+.m-stats { display: flex; flex-direction: column; gap: 3px; font-family: var(--f-disp); font-size: .95rem; }
+.m-stats span { display: flex; align-items: center; gap: 5px; } .m-stats svg { width: 14px; height: 14px; }
+.m-stats small { color: var(--mdim); font-size: .76rem; }
+.m-menu { width: 40px; height: 40px; display: grid; place-items: center; background: var(--paper); border: 2px solid var(--ink); box-shadow: var(--hard); color: var(--ink); }
+.m-menu:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.m-menu svg { width: 20px; height: 20px; }
+.m-belt { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; min-height: 36px; padding: 1px 3px 3px 1px; }
+.m-belt::-webkit-scrollbar { display: none; }
+.m-stat { display: inline-flex; align-items: center; gap: 3px; font-family: var(--f-disp); font-size: .95rem; flex: none; }
+.m-stat svg { width: 14px; height: 14px; }
+body.m .m-chip { color: var(--ink) !important; font-size: .74rem; padding: 0 6px; border: 1.5px solid var(--ink); white-space: nowrap; display: inline-flex; gap: 3px; align-items: center;
+  line-height: 1.5; background: var(--paper); flex: none; }
+.m-chip svg { width: 11px; height: 11px; } .m-chip b { font-family: var(--f-disp); font-weight: 400; }
+.m-sep { width: 2px; height: 24px; background: var(--ink); flex: none; margin: 0 2px; }
+body.m .m-slot { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; color: var(--ink) !important;
+  background: var(--paper); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .12s, box-shadow .12s; }
+body.m .m-relic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--paper) !important; background: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--red); }
+.m-slot svg, .m-relic svg { width: 18px; height: 18px; }
+body.m .m-slot.empty { border-style: dashed; box-shadow: none; opacity: .5; }
+body.m .m-slot.sel { border-color: var(--red); color: var(--red) !important; transform: translate(-2px, -3px); box-shadow: 4px 5px 0 var(--red); }
+.m-deck, .m-key { display: inline-flex; align-items: center; gap: 4px; flex: none; font-family: var(--f-disp); font-size: .92rem; padding: 3px 8px; background: var(--paper); border: 2px solid var(--ink); }
+.m-deck svg, .m-key svg { width: 15px; height: 15px; }
+
+/* Stage, shared */
+.m-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.m-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex: none; }
+.m-head b { font-family: var(--f-disp); font-weight: 400; font-size: 1.28rem; display: block; line-height: 1.1; }
+.m-head small { color: var(--mdim); font-size: .82rem; font-style: italic; }
+.m-cost { font-size: .82rem; font-style: italic; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.m-cost svg { color: var(--red); }
+.m-log { flex: none; min-height: 2.5em; font-size: .88rem; color: var(--mdim); display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.m-log p { margin: 0; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.m-log p.new { color: var(--ink); -webkit-line-clamp: 3; }
+.m-log b { font-weight: 700; }
+.m-tip { position: absolute !important; z-index: 40 !important; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 104px);
+  padding: 10px 14px; background: var(--paper); border: 2px solid var(--ink); border-top-width: 5px; color: var(--ink);
+  font-size: .92rem; line-height: 1.35; box-shadow: 4px 4px 0 var(--ink); opacity: 0; transform: translateY(-6px); transition: opacity .15s, transform .15s; pointer-events: none; }
+.m-tip.show { opacity: 1; transform: none; }
+#mApp > .m-float { position: absolute; z-index: 12; pointer-events: none; font-family: var(--f-disp); font-size: 2rem; line-height: 1;
+  text-shadow: 2px 0 0 var(--paper), -2px 0 0 var(--paper), 0 2px 0 var(--paper), 0 -2px 0 var(--paper), 3px 3px 0 var(--ink); animation: m-floatup 1.1s ease-out forwards; }
+.m-float.dmg { color: var(--red); } .m-float.heal { color: var(--ink); }
+@keyframes m-floatup { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -70%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -190%); } }
+@keyframes m-bob { 50% { transform: translateY(-3px); } }
+@keyframes m-hit { 20% { transform: translateX(7px) rotate(2deg); } 55% { transform: translateX(-5px) rotate(-1deg); } }
+
+/* Silhouettes: cut from ink, fine engraved lines, red for the one accent */
+.sil { overflow: visible; display: block; }
+.sil .b { fill: url(#wc-eng) var(--ink); }
+.sil .s { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.sil .k { fill: var(--red); }
+.sil .ks { fill: none; stroke: var(--paper); stroke-linecap: round; }
+.sil .a { fill: var(--red); }
+.sil .as { fill: none; stroke: var(--red); stroke-linecap: round; }
+.sil .m { fill: url(#wc-x) var(--paper); stroke: var(--ink); stroke-width: 1.2; } .sil .m-s { fill: none; stroke: var(--ink); stroke-linecap: round; }
+.sil .t { fill: var(--paper); } .sil .bl { fill: var(--red); }
+.sil .e { fill: var(--paper); }
+.sil .lg { fill: var(--red); }
+.sil.mini .b { fill: var(--ink); }
+
+/* Map */
+.m-mapwrap { flex: 1 1 auto; min-height: 200px; overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); box-shadow: var(--hard);
+  position: relative; scroll-behavior: smooth; }
+.m-map { position: relative; margin: 0 8px 0 24px; }
+.m-band { position: absolute; left: -24px; right: -8px; border-top: 2px solid var(--ink); }
+.m-band::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; border-top: 1px solid var(--ink); }
+.m-band span { display: inline-block; margin: 9px 0 0 10px; padding: 1px 10px 2px; background: var(--ink); color: var(--paper); font-family: var(--f-disp); font-size: .82rem; letter-spacing: .08em; }
+.m-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.m-map > svg path { fill: none; stroke: var(--ink); stroke-opacity: .45; stroke-width: 1.6; stroke-dasharray: 1 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.m-map > svg path.trod { stroke-opacity: 1; stroke-dasharray: none; stroke-width: 3; }
+.m-map > svg path.open { stroke: var(--red); stroke-opacity: 1; stroke-dasharray: 7 5; stroke-width: 2.2; animation: m-march 1s linear infinite; }
+@keyframes m-march { to { stroke-dashoffset: -12; } }
+.m-node { position: absolute; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; color: var(--ink);
+  background: var(--paper); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.m-node svg.ic { width: 22px; height: 22px; }
+.m-node .sil { width: 36px; height: 36px; }
+.m-node.k-elite { width: 54px; height: 54px; border: 4px double var(--ink); }
+.m-node.k-elite .sil { width: 44px; height: 44px; }
+.m-node.k-boss { width: 80px; height: 80px; border: 3px solid var(--red); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink), 4px 4px 0 5px var(--ink); }
+.m-node.k-boss .sil { width: 68px; height: 68px; }
+.m-node.visited { opacity: .35; box-shadow: none; }
+.m-node.reach { border-color: var(--red); animation: m-beckon 1.3s steps(2, jump-none) infinite; z-index: 2; }
+@keyframes m-beckon { 0% { box-shadow: 2px 2px 0 var(--ink); } 100% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--red); } }
+.m-node.cur { opacity: 1; z-index: 3; width: 56px; height: 56px; border: 3px solid var(--red); overflow: hidden; place-items: end center; background: var(--paper); }
+.m-node.cur .sil { width: 62px; height: 62px; margin-bottom: -10px; }
+.m-node em { position: absolute; bottom: -6px; right: -9px; font-style: normal; font-family: var(--f-disp); font-size: .74rem; background: var(--ink); color: var(--paper); padding: 0 5px; }
+.m-keyb { position: absolute; top: -7px; left: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: var(--paper); display: grid; place-items: center; }
+.m-keyb svg { width: 13px; height: 13px; }
+.m-rowl { position: absolute; left: -19px; transform: translateY(-50%); font-family: var(--f-disp); font-size: .74rem; color: var(--mdim); opacity: .6; }
+.m-rowl.now { color: var(--red); opacity: 1; }
+.m-notes { flex: none; display: flex; flex-direction: column; gap: 2px; font-size: .84rem; color: var(--mdim); }
+.m-notes p { margin: 0; } .m-notes b { color: var(--ink); font-weight: 700; } .m-notes .omen b { color: var(--red); }
+
+/* Fight */
+.m-arena { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 8px; position: relative; overflow: hidden;
+  background: var(--paper); border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -6px; box-shadow: var(--hard); }
+.m-arena::before { content: ""; position: absolute; inset: 0; background: var(--hatch); opacity: .32; pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 12%, transparent 55%); mask-image: linear-gradient(transparent 0, #000 12%, transparent 55%); }
+.m-arena > * { position: relative; z-index: 1; }
+.m-arena.elite { border-width: 4px; border-style: double; }
+.m-arena.boss { border-color: var(--red); outline-color: var(--red); box-shadow: 3px 3px 0 var(--red); }
+.m-field { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-end; gap: 6px; position: relative; padding-bottom: 4px; }
+.m-heroside { flex: 0 0 30%; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
+.m-silbox { display: block; width: 100%; aspect-ratio: 1; position: relative; }
+.m-silbox::before { content: ""; position: absolute; left: 12%; right: 12%; bottom: -1%; height: 8%; border-radius: 50%; background: var(--hatch); }
+.m-silbox .sil { position: relative; width: 100%; height: 100%; }
+.m-silbox.hero { max-width: 140px; }
+.m-silbox.hit, .m-foe.hit .m-silbox { animation: m-hit .34s; }
+.m-heroside .m-sts { min-height: 18px; }
+.m-field:has(.m-foes.n3) .m-heroside { flex-basis: 22%; }
+.m-arena .m-log { justify-content: flex-start; }
+.m-foes { flex: 1 1 auto; display: flex; justify-content: space-around; align-items: flex-end; gap: 2px; min-width: 0; }
+.m-foe { flex: 1 1 0; min-width: 0; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; }
+.m-foe .m-silbox { max-width: 140px; }
+.m-foe.elite { max-width: 190px; } .m-foe.elite .m-silbox { max-width: 150px; }
+.m-foe.boss { max-width: 260px; } .m-foe.boss .m-silbox { max-width: 230px; }
+.m-foe .m-silbox::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -4%; height: 15%; border-radius: 50%; border: 2px solid transparent; }
+.m-foe.aim .m-silbox::after { border: 2px dashed var(--ink); }
+.m-foe.sel .m-silbox::after { border: 3px solid var(--red); }
+.m-foe.sel .m-fname { color: var(--red); }
+.m-intent { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 5px; background: var(--paper); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--f-disp); font-size: 1.1rem; white-space: nowrap; animation: m-bob 2.6s ease-in-out infinite; }
+.m-intent svg { width: 18px; height: 18px; }
+.m-intent.k-atk { color: var(--red); border-color: var(--red); box-shadow: 2px 2px 0 var(--red); }
+.m-intent.k-stun { font-family: var(--f-body); font-style: italic; font-size: .76rem; }
+.m-then { opacity: .55; margin-left: 4px; display: inline-flex; } .m-then svg { width: 13px; height: 13px; }
+.m-fname { font-family: var(--f-disp); font-size: .86rem; text-align: center; line-height: 1.05; max-width: 100%; color: var(--ink);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.m-hp { position: relative; width: 100%; max-width: 124px; height: 15px; background: var(--paper); border: 2px solid var(--ink); overflow: hidden; display: grid; place-items: center; }
+.m-hp i { position: absolute; inset: 0 auto 0 0; background: var(--hatch-red); transition: width .4s; }
+.m-hp b { position: relative; font-family: var(--f-disp); font-weight: 400; font-size: .76rem; line-height: 1.1; background: var(--paper); padding: 0 4px; }
+.m-sts { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.m-handzone { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.m-hint { text-align: center; font-size: .8rem; font-style: italic; color: var(--mdim); min-height: 1.1em; }
+.m-hand { --w: min(118px, 25vw); display: flex; justify-content: center; align-items: flex-end; padding: 26px 4px 8px; }
+.m-card { position: relative; width: var(--w); aspect-ratio: 5 / 7; flex: none; display: flex; flex-direction: column; padding: 4px; gap: 3px; text-align: center; color: var(--ink);
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 3px; box-shadow: var(--hard);
+  transform: translateY(var(--y, 0px)) rotate(var(--r, 0deg)); transform-origin: 50% 120%; transition: transform .15s ease, box-shadow .15s; }
+.m-hand .m-card + .m-card { margin-left: min(6px, calc((100% - var(--n) * var(--w)) / max(1, var(--n) - 1))); }
+.m-card.t-atk { --fr: var(--red); } .m-card.t-def, .m-card.t-skill, .m-card.t-hero { --fr: var(--ink); }
+.m-cname { font-family: var(--f-disp); font-size: calc(var(--w) * .12); line-height: 1.08; padding: 2px 2px 3px; background: var(--fr); color: var(--paper); overflow-wrap: anywhere; flex: none; }
+.m-card.t-skill .m-cname, .m-card.t-hero .m-cname { background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); }
+.m-card.t-hero .m-cname { border-width: 3px; border-style: double; }
+.m-cart { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; border: 1.5px solid var(--ink);
+  background: radial-gradient(circle closest-side, var(--paper) 0 74%, var(--ink) 74% 79%, transparent 80%), var(--hatch), var(--paper); }
+.m-cart svg { width: 40%; height: auto; color: var(--ink); }
+.m-card.t-atk .m-cart svg { color: var(--red); }
+.m-ctype { font-family: var(--f-disp); font-size: calc(var(--w) * .082); letter-spacing: .06em; color: var(--mdim); line-height: 1.1; }
+.m-cdesc { font-size: calc(var(--w) * .1); line-height: 1.1; min-height: 2.25em; display: flex; align-items: center; justify-content: center; }
+.m-card.hot { box-shadow: 3px 3px 0 var(--red); }
+.m-card.sel { transform: translate(-3px, -30px) scale(1.16); z-index: 5; border-color: var(--red); box-shadow: 6px 7px 0 var(--ink); }
+.m-card:disabled { opacity: .42; box-shadow: none; cursor: default; }
+@media (hover: hover) { .m-hand .m-card:not(:disabled):not(.sel):hover { transform: translate(-2px, -14px); z-index: 4; box-shadow: 5px 5px 0 var(--ink); } }
+.m-under { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 30px; }
+.m-pill { font-size: .8rem; padding: 3px 9px; white-space: nowrap; background: var(--paper); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); display: inline-flex; gap: 6px; align-items: baseline; font-family: var(--f-disp); }
+.m-pill small { color: var(--mdim); font-size: .72rem; font-family: var(--f-body); font-style: italic; }
+.m-pill.hot { border-color: var(--red); color: var(--red); box-shadow: 2px 2px 0 var(--red); }
+.m-pill:active { transform: translate(2px, 2px); box-shadow: none; }
+.m-pile { display: inline-flex; align-items: center; gap: 4px; font-family: var(--f-disp); font-size: .92rem; padding: 2px 8px; background: var(--paper); border: 2px solid var(--ink); }
+.m-pile svg { width: 14px; height: 14px; } .m-pile small { font-family: var(--f-body); font-style: italic; font-size: .74rem; color: var(--mdim); }
+.m-pile.draw { margin-right: auto; } .m-pile.disc { margin-left: auto; }
+
+/* Rooms */
+.m-stage.m-onroom { justify-content: center; }
+.m-room { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 22px 16px 18px; min-height: 0; overflow-y: auto;
+  background: var(--paper); border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -6px; box-shadow: var(--hard); }
+body.m .m-roomart { width: 112px; height: 112px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink) !important; border: 2px solid var(--ink);
+  background: radial-gradient(circle closest-side, var(--paper) 0 66%, var(--ink) 66% 70%, transparent 71%), var(--hatch), var(--paper); }
+.m-roomart svg { width: 54px; height: 54px; }
+.m-room h2 { font-family: var(--f-disp); font-weight: 400; font-size: 1.75rem; margin: 0; line-height: 1.05; }
+.m-rbody { margin: 0; color: var(--mdim); max-width: 42ch; font-size: 1rem; font-style: italic; } .m-rbody b { color: var(--ink); font-style: normal; }
+.m-choices { width: 100%; max-width: 440px; }
+.r-shop .m-choices { display: grid; grid-template-columns: 1fr 1fr; }
+.r-shop .m-choices .cmd:last-child { grid-column: 1 / -1; align-items: center; }
+
+/* Command plaques: rooms and menus */
+body.m .cmds { border-top: none; gap: 9px; }
+body.m .cmd { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 13px; border: 2px solid var(--ink); border-radius: 0;
+  background: var(--paper); box-shadow: var(--hard); text-align: left; color: var(--ink); transition: transform .08s, box-shadow .08s; }
+body.m .cmd:last-child { border-bottom: 2px solid var(--ink); }
+body.m .cmd kbd { display: none; }
+body.m .cmd .cn { font-family: var(--f-disp); font-weight: 400; font-size: 1.08rem; color: var(--ink); }
+body.m .cmd .cd { color: var(--mdim); font-size: .86rem; font-style: italic; text-align: left; }
+body.m .cmd.hot { border-color: var(--red); box-shadow: 3px 3px 0 var(--red); }
+body.m .cmd.hot .cn { color: var(--red); }
+body.m .cmd.skill .cn { text-decoration: underline double; text-underline-offset: 3px; }
+body.m .cmd:hover:not(:disabled) { background: var(--paper2); }
+body.m .cmd:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
+body.m .cmd:disabled { opacity: .45; box-shadow: none; }
+
+/* Overlay screens */
+body.m .overlay { background: var(--paper); color: var(--ink); }
+body.m .panel { max-width: 520px; }
+body.m .panel h1 { font-size: 4rem; color: var(--ink); text-shadow: 3px 3px 0 var(--red); text-align: center; }
+body.m .panel h2 { font-family: var(--f-disp); font-weight: 400; font-size: 1.8rem; line-height: 1.05; }
+body.m .panel p { color: var(--mdim); font-size: 1rem; } body.m .panel p b { color: var(--ink); }
+body.m .sec { color: var(--red); font-family: var(--f-disp); font-weight: 400; font-size: .92rem; letter-spacing: .06em; border-bottom: 2px solid var(--ink); }
+body.m .sec button { color: var(--mdim); }
+body.m .rules li span:first-child { color: var(--red); }
+body.m .pick { border: 2px solid var(--ink); border-radius: 0; background: var(--paper); box-shadow: var(--hard); padding: 12px; margin-bottom: 10px; align-items: center; color: var(--ink); }
+body.m .pick:hover:not(:disabled) { background: var(--paper2); }
+body.m .pick:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
+body.m .pick:disabled { opacity: .5; box-shadow: none; }
+body.m .pick .g { color: var(--ink) !important; }
+body.m .pick b { font-family: var(--f-disp); font-weight: 400; font-size: 1.1rem; }
+body.m .pick .s, body.m .pick .r { font-family: var(--f-body); color: var(--mdim); }
+body.m .ghost-btn { border-radius: 0; border: 2px solid var(--ink); color: var(--ink); background: var(--paper); font-family: var(--f-disp); font-size: 1rem; }
+body.m .ghost-btn:active { transform: translate(2px, 2px); }
+body.m .big-btn { border: 2px solid var(--ink); border-radius: 0; font-family: var(--f-disp); font-weight: 400; font-size: 1.3rem; background: var(--ink); color: var(--paper); box-shadow: 4px 4px 0 var(--red); }
+body.m .big-btn:active { transform: translate(4px, 4px); box-shadow: none; }
+body.m .codex div { border-radius: 0; border: 1.5px solid var(--ink); background: var(--paper); }
+body.m .tabs { border-bottom: 2px solid var(--ink); }
+body.m .tabs button { font-family: var(--f-disp); color: var(--mdim); }
+body.m .tabs button.on { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+body.m .share, body.m textarea.bk, body.m input.bk { border-radius: 0; background: var(--paper2); border: 1.5px solid var(--ink); color: var(--ink); }
+body.m .stepper button { border-radius: 0; border: 2px solid var(--ink); }
+body.m .summary { font-family: var(--f-disp); }
+body.m .summary span:nth-child(odd) { font-family: var(--f-body); color: var(--mdim); }
+body.m pre.share { font-family: var(--f-body); font-size: .92rem; }
+.m-titleart { width: 100%; height: auto; display: block; margin-bottom: -10px; color: var(--ink); }
+.m-titleart .m-eyes { opacity: 0; animation: m-blink 5s steps(1) infinite; }
+.m-titleart .m-eyes circle + circle { fill: var(--red); }
+.m-titleart .m-eyes circle:first-child { fill: var(--paper); }
+@keyframes m-blink { 0%, 100% { opacity: 0; } 20% { opacity: 1; } 72% { opacity: 0; } 76% { opacity: 1; } 80% { opacity: 0; } }
+.m-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
+body.m .m-heroes .pick { grid-template-columns: 1fr; justify-items: center; text-align: center; margin: 0; align-content: start; gap: 8px; }
+.m-hsil { width: 92px; height: 92px; border-radius: 50%; overflow: hidden; display: grid; place-items: end center; background: var(--paper); border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; }
+.m-hsil .sil { width: 126%; height: 126%; margin-bottom: -22%; margin-left: -8%; }
+.m-heroes .pick .r:empty { display: none; }
+.m-relics .pick .g { width: 44px; height: 44px; display: grid; place-items: center; background: var(--ink); color: var(--paper) !important; }
+.m-relics .pick .g svg { width: 26px; height: 26px; }
+.m-pickcards { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.m-pickcards .m-card { --w: min(138px, 28vw); }
+.m-pickcards .m-card:hover:not(:disabled) { transform: translate(-3px, -6px); box-shadow: 6px 9px 0 var(--ink); }
+.m-pickcards .m-card:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
+body.m .codex div { grid-template-columns: 38px 1fr; }
+.m-csil { display: block; width: 38px; height: 38px; }
+@media (max-height: 700px) { .m-hand { --w: min(104px, 23vw); padding-top: 22px; } .m-silbox.hero { max-width: 92px; } .m-foe .m-silbox { max-width: 100px; } .m-log { min-height: 0; } }
+@media (max-width: 360px) { .m-stats { display: none; } .m-top { grid-template-columns: 48px 1fr 40px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
@@ -248,6 +537,11 @@ pre.art .at { color: var(--flame); font-weight: 800; } pre.art .r { color: #b98b
   <div class="tip" id="tip"></div>
   <div class="pack" id="pack"></div>
 </div>
+<svg class="wc-defs" aria-hidden="true"><defs>
+<pattern id="wc-eng" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="3.4" height="3.4" fill="#1a1612"/><path d="M0 .5h3.4" stroke="#ece3cf" stroke-width=".45"/></pattern>
+<pattern id="wc-x" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#ece3cf"/><path d="M0 0v3M0 0h3" stroke="#1a1612" stroke-width=".8"/></pattern>
+</defs></svg>
+<div id="mApp"><header class="m-hud" id="mHud"></header><main class="m-stage" id="mStage"></main><div class="m-tip" id="mTip" role="status"></div></div>
 <div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
 
 <script>
@@ -1792,7 +2086,7 @@ function renderFight() {
   $("stage").innerHTML = `<div class="frame ${room.elite ? "elite" : ""} ${boss ? "boss" : ""}"><div class="foes">${foes}</div>${pass.length ? `<div class="passive">${pass.join(" ")}</div>` : ""}<div class="cmds">${cmds}</div></div>`;
 }
 
-function renderRoom() {
+function roomView() {
   const r = S.room;
   let g, col, name, body, acts = "";
   if (r.type === "trap") {
@@ -1827,6 +2121,10 @@ function renderRoom() {
     [g, col, name, body] = ["?", "#c3a8f0", ev.name, ev.txt];
     acts = ev.opts.map(o => cmd(o.id, o.n, o.d, { off: o.need && !o.need() })).join("") + cmd("leave", tr("Walk away", "Alejarse"), tr("nothing happens", "no pasa nada"));
   }
+  return { g, col, name, body, acts };
+}
+function renderRoom() {
+  const { g, col, name, body, acts } = roomView();
   $("stage").className = "stage center";
   $("stage").innerHTML = `<div class="frame"><div class="fhead">${glyph(g, col)}<div><h2>${name}</h2></div></div><p class="fbody">${body}</p><div class="cmds">${acts}</div></div>`;
 }
@@ -1843,6 +2141,7 @@ function render() {
   const st = [S.poison ? `<span class="chip" style="color:#9fd35f">${tr("poison", "veneno")} ${S.poison}</span>` : "", S.st.burn ? `<span class="chip" style="color:#ef6b3a">${tr("burn", "quema")} ${S.st.burn}</span>` : "", S.st.stun ? `<span class="chip" style="color:#8cc6dc">${tr("stunned", "aturdido")}</span>` : "", S.st.weak ? `<span class="chip" style="color:#c3a8f0">${tr("weak", "débil")}</span>` : ""].join("");
   $("line2").innerHTML = `<span>${tr("atk", "atq")} <b>${atkVal()}</b></span><span>${tr("block", "bloq")} <b>${defVal()}</b></span><span>${tr("gold", "oro")} <b class="gold">${S.gold}</b></span><span style="color:${HEROES[S.hero].col}">@ ${HEROES[S.hero].name}</span>${st}`;
   document.documentElement.style.setProperty("--light", `${38 + (has("blood") ? 1 : S.oil / S.maxOil) * 48}%`);
+  if (MOD()) { mRender(); if (S.phase === "relic") screen = "relic"; if (S.phase === "card") screen = "cards"; renderOverlay(); flushFx(); return; }
   if (S.phase === "map" || S.phase === "relic" || S.phase === "card" || S.phase === "over") renderMap();
   else if (S.room && S.room.type === "fight") renderFight();
   else if (S.room) renderRoom();
@@ -1858,7 +2157,494 @@ function render() {
   renderOverlay();
   flushFx();
 }
-function jolt() { const e = $("stage"); e.classList.remove("jolt"); void e.offsetWidth; e.classList.add("jolt"); }
+function jolt() { const e = MOD() ? $("mStage") : $("stage"); e.classList.remove("jolt"); void e.offsetWidth; e.classList.add("jolt"); }
+
+// =====================================================================
+// Modern look. Opt-in from the title screen and stored in meta.ui.
+// Same state and the same data-* commands as the classic terminal; only the drawing differs.
+// Cards, map nodes and belt items work as "tap to read, tap again to play".
+// =====================================================================
+const MOD = () => meta.ui === "modern";
+function applySkin() {
+  document.body.classList.toggle("m", MOD());
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = MOD() ? "#ece3cf" : "#14100d";
+}
+const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const plain = h => String(h).replace(/<[^>]+>/g, "");
+let mSel = null, mLast = null, tipTimer = 0;
+function showTip(t) {
+  const el = MOD() ? $("mTip") : $("tip"); if (!el) return;
+  el.textContent = t || "";
+  if (MOD()) { el.classList.toggle("show", !!t); clearTimeout(tipTimer); if (t) tipTimer = setTimeout(() => el.classList.remove("show"), 4200); }
+}
+
+// ---------- Icons (24×24, filled with currentColor) ----------
+const I_SWORD = '<path d="M21 3l-1 4-9 9-3-3 9-9z"/><path d="M4.5 12.5 6 11l7 7-1.5 1.5z"/><path d="M7.3 15.3l1.4 1.4L5.4 20 4 18.6z"/><circle cx="3.6" cy="20.4" r="1.4"/>';
+const I_SHIELD = "M12 2l8 3v6c0 5.5-3.5 9.5-8 11-4.5-1.5-8-5.5-8-11V5z";
+const I_HEART = "M12 21C5 15.5 2 12.5 2 8.5 2 5.4 4.4 3 7.4 3c1.8 0 3.5.9 4.6 2.3C13.1 3.9 14.8 3 16.6 3 19.6 3 22 5.4 22 8.5c0 4-3 7-10 12.5z";
+const I_FLAME = "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3.5 2-5 3-7 .5 2 1.5 3 2.5 3-.5-3-.5-5.5.5-8z";
+const I_FLASK = "M9 2h6v2h-1v4.5c3 1 6 3.8 6 7.5a8 8 0 0 1-16 0c0-3.7 3-6.5 6-7.5V4H9z";
+const DK = 'fill="rgba(0,0,0,.5)"';
+const ICONS = {
+  sword: I_SWORD,
+  heavy: `${I_SWORD}<g transform="translate(24 0) scale(-1 1)" opacity=".7">${I_SWORD}</g>`,
+  shield: `<path d="${I_SHIELD}"/>`,
+  heart: `<path d="${I_HEART}"/>`,
+  hearts: `<path d="${I_HEART}"/><path d="M10.5 7.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z" ${DK}/>`,
+  drop: '<path d="M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z"/>',
+  flame: `<path d="${I_FLAME}"/>`,
+  snuff: `<path d="${I_FLAME}" opacity=".45"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+  coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/>',
+  wing: '<path d="M3 20C3 11 9 4 21 3c-2 3-3 4-6 5 2 .5 3 1 4 2-3 2-5 2-7 2 1.5 1 2 1.5 2.5 2.5C11 16.5 7 17 3 20z"/>',
+  crack: `<path d="${I_SHIELD}"/><path d="M12 5l-2 5 4 3-3 6" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="1.8"/>`,
+  arrow: '<path d="M21 3l-7 1.5 2.2 2.2L3 20l1 1L17.3 7.8l2.2 2.2z"/>',
+  eye: `<path d="M1 12c3.5-6 7-8 11-8s7.5 2 11 8c-3.5 6-7 8-11 8s-7.5-2-11-8z"/><circle cx="12" cy="12" r="4" ${DK}/>`,
+  star: '<path d="M12 2l2.6 6.6 6.9.6-5.3 4.6 1.7 6.8L12 17l-5.9 3.6 1.7-6.8-5.3-4.6 6.9-.6z"/>',
+  burst: '<path d="M12 1l2 7 6-4-4 6 7 2-7 2 4 6-6-4-2 7-2-7-6 4 4-6-7-2 7-2-4-6 6 4z"/>',
+  plus: '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
+  hourglass: '<path d="M6 2h12v2c0 4-3 6-4.5 8 1.5 2 4.5 4 4.5 8v2H6v-2c0-4 3-6 4.5-8C9 10 6 8 6 4z"/>',
+  skull: `<path d="M12 2C6.5 2 3 6 3 10.5c0 3 1.5 5 3.5 6V20a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-3.5c2-1 3.5-3 3.5-6C21 6 17.5 2 12 2z"/><circle cx="8.5" cy="11" r="2.3" ${DK}/><circle cx="15.5" cy="11" r="2.3" ${DK}/>`,
+  chest: `<path d="M3 10c0-4 3-6 9-6s9 2 9 6z"/><rect x="3" y="11" width="18" height="9" rx="1"/><rect x="10.5" y="9" width="3" height="5" rx=".6" ${DK}/>`,
+  vault: '<path d="M4 21V11a8 8 0 0 1 16 0v10z"/><path d="M6 15c2-1.5 4 1.5 6 0s4 1.5 6 0M6 18.5c2-1.5 4 1.5 6 0s4 1.5 6 0" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="1.5"/>',
+  lock: `<path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M12 13.5a1.6 1.6 0 0 1 .8 3V19h-1.6v-2.5a1.6 1.6 0 0 1 .8-3z" ${DK}/>`,
+  spikes: '<path d="M2 20l3-11 3 11 3-15 3 15 3-11 3 11z"/><rect x="1" y="20" width="22" height="2"/>',
+  question: '<path d="M9 8.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.3-1.5 2.4V15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7"/>',
+  fire: '<path d="M3 20l18-4 .6 2-18 4z"/><path d="M3 16l18 4-.6 2-18-4z"/><path d="M12 2c1 3 5 5 5 9.5a5 5 0 0 1-10 0c0-2.5 1.5-4 2.3-5.5.4 1.6 1.3 2.4 2 2.4-.3-2.4-.3-4.4.7-6.4z"/>',
+  shrine: '<path d="M4 14h16v3h-2v4h-3v-4H9v4H6v-4H4z"/><path d="M11 8h2v6h-2z"/><path d="M12 3c.8 1.4 1.8 2 1.8 3.3a1.8 1.8 0 0 1-3.6 0C10.2 5 11.2 4.4 12 3z"/>',
+  bag: '<path d="M8 6c0-3 2-4 4-4s4 1 4 4l-1 1c2 2 6 5 6 9 0 4-4 6-9 6s-9-2-9-6c0-4 4-7 6-9z"/><path d="M12 10v9M14.2 11.8c-.6-.6-1.3-.8-2.2-.8-1.2 0-2 .6-2 1.5 0 2 4.3 1 4.3 3.2 0 .9-.9 1.6-2.3 1.6-1 0-1.8-.3-2.4-.9" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="1.4"/>',
+  door: `<path d="M5 21V5c0-1.5 1-2 2-2h10c1 0 2 .5 2 2v16z"/><circle cx="15.5" cy="13" r="1.2" ${DK}/><path d="M9 4v17M12.5 4v17" stroke="rgba(0,0,0,.3)"/>`,
+  key: `<circle cx="7" cy="12" r="5"/><path d="M11 10.5h11v3h-2v3h-3v-3h-6z"/><circle cx="7" cy="12" r="2" ${DK}/>`,
+  flask: `<path d="${I_FLASK}"/>`,
+  bomb: '<circle cx="10" cy="14" r="8"/><path d="M14 6l2-2 2 2-2 2z"/><path d="M19 1l.8 1.7L21.5 3l-1.7.8L19 5.5l-.8-1.7L16.5 3l1.7-.8z"/>',
+  smoke: '<path d="M6 19a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 16 8.5a4.5 4.5 0 0 1 3 9 3 3 0 0 1-2 1.5z"/>',
+  firepot: '<path d="M5 11h14l-1.5 10h-11z"/><path d="M4 9h16v2H4z"/><path d="M12 1c.8 2 3 3 3 5.4a3 3 0 0 1-6 0c0-1.3.8-2 1.2-2.8.3.9.8 1.3 1.2 1.3-.2-1.3-.2-2.5.6-3.9z"/>',
+  knives: '<path d="M20 2L8 14l2 2L22 4z"/><path d="M8 14l-5 5 2 2 5-5z"/><path d="M4 2l8 8-2 2-8-8z" opacity=".6"/>',
+  antidote: `<path d="${I_FLASK}"/><path d="M11 12h2v2.5h2.5v2H13V19h-2v-2.5H8.5v-2H11z" ${DK}/>`,
+  relic: `<circle cx="12" cy="14" r="8"/><path d="M9 2h6l-1 4h-4z"/><path d="M12 9.5l3.5 4.5-3.5 4.5-3.5-4.5z" ${DK}/>`,
+  cards: '<rect x="3" y="5" width="11" height="15" rx="1.5" transform="rotate(-12 8.5 12.5)" opacity=".55"/><rect x="9" y="4" width="11" height="15" rx="1.5" transform="rotate(8 14.5 11.5)"/>',
+  bell: '<path d="M12 2a1.5 1.5 0 0 1 1.5 1.5v.7C16.8 5 19 7.8 19 11.5V16l2 3H3l2-3v-4.5C5 7.8 7.2 5 10.5 4.2v-.7A1.5 1.5 0 0 1 12 2z"/><circle cx="12" cy="21" r="2"/>',
+  dagger: '<path d="M20 2l-2 5-7 7-2-2 7-7z"/><path d="M6 11l1.5-1.5 6.5 6.5-1.5 1.5z"/><path d="M8.6 14l1.4 1.4-5 5L3.6 19z"/>',
+  sweep: '<path d="M2 15C4 7 11 2 21 3 14 5 8 10 6 19z"/><path d="M20 3l1 4-4-1z"/>',
+  swirl: '<path d="M12 3a9 9 0 1 1-8.5 6h3.3A6 6 0 1 0 12 6v3L7 4.5 12 0z"/>',
+  bandage: `<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><g ${DK}><circle cx="10.5" cy="10.5" r=".9"/><circle cx="13.5" cy="13.5" r=".9"/><circle cx="10.5" cy="13.5" r=".9"/><circle cx="13.5" cy="10.5" r=".9"/></g>`,
+  brace: `<path d="${I_SHIELD}"/><path d="M10.5 7h3v3.5H17v3h-3.5V17h-3v-3.5H7v-3h3.5z" ${DK}/>`,
+  rebuke: `<path d="${I_SHIELD}" transform="translate(2.4 3) scale(.8)"/><path d="M12 0l1.6 3h-3.2zM23 6l-1.6 3.1-1.6-2.4zM1 6l3.2.7-1.6 2.4z"/>`,
+  lunge: '<path d="M23 12l-6-3.5v2.3H2v2.4h15v2.3z"/><path d="M5 7.5h2v9H5z"/>',
+  stairs: '<path d="M2 21h5v-5h5v-5h5V6h5v15z"/>',
+  menu: '<path d="M3 6h18v2.2H3zM3 11h18v2.2H3zM3 16h18v2.2H3z"/>',
+};
+const ico = (k, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[k] || ICONS.question}</svg>`;
+const ITEM_ICON = { potion: "flask", bomb: "bomb", smoke: "smoke", firepot: "firepot", knives: "knives", antidote: "antidote" };
+const ROOM_ICON = { trap: "spikes", chest: "chest", vault: "vault", locked: "lock", event: "question", fire: "fire", shrine: "shrine", shop: "bag" };
+const INTENT_ICON = { atk: "sword", charge: "hourglass", heavy: "heavy", guard: "shield", heal: "heart", healall: "hearts", poison: "drop", drain: "snuff", drain2: "snuff", steal: "coin", evade: "wing", corrode: "crack", pierce: "arrow", hex: "eye", burn: "flame", stun: "star", burst: "burst", summon: "plus" };
+const intentKind = it => ({ guard: "def", evade: "def", heal: "buff", healall: "buff", charge: "buff", summon: "buff" })[it] || "atk";
+function intentNum(m, it) {
+  if (it === "guard") return m.atk + 2;
+  if (it === "heal" || it === "healall") return healAmt(m);
+  if (it === "charge") return m.atk * 2;
+  const d = monsterDamage(m, it); return d > 0 ? d : null;
+}
+const CARD_LOOK = { strike: ["atk", "sword"], lunge: ["atk", "lunge"], sweep: ["atk", "sweep"], kindle: ["atk", "flame"], pilfer: ["atk", "coin"], guard: ["def", "shield"], brace: ["def", "brace"], rebuke: ["def", "rebuke"], feint: ["skill", "swirl"], bandage: ["skill", "bandage"] };
+const SKILL_ICON = { bash: "shield", cheap: "dagger", flare: "burst", brew: "flask", toll: "bell", mortify: "drop", stack: "cards" };
+const TYPE_NAME = { atk: tr("Attack", "Ataque"), def: tr("Guard", "Defensa"), skill: tr("Skill", "Técnica"), hero: tr("Hero skill", "Habilidad") };
+function mCard(o) {
+  return `<button class="m-card t-${o.type} ${o.cls || ""}" ${o.attrs || ""} ${o.off ? "disabled" : ""} style="${o.style || ""}">
+    <span class="m-cname">${o.name}</span><span class="m-cart">${ico(o.icon)}</span>
+    <span class="m-ctype">${TYPE_NAME[o.type]}${o.tag ? ` · ${o.tag}` : ""}</span><span class="m-cdesc">${o.desc}</span></button>`;
+}
+const chipI = (icon, n, col, title = "") => `<span class="m-chip" style="color:${col}"${title ? ` title="${esc(title)}"` : ""}>${ico(icon)}${n !== "" ? `<b>${n}</b>` : ""}</span>`;
+const chipT = (t, col = "var(--mdim)") => `<span class="m-chip" style="color:${col}">${t}</span>`;
+
+// ---------- Silhouettes: dark shapes rim-lit in each creature's colour (100×100, ground at 96) ----------
+// Classes: b body, s body-coloured stroke, k shadow, ks shadow stroke, a accent, as accent stroke,
+// m metal, t bone/teeth, bl tongue, e glowing eyes, lg lantern light.
+const P = (d, c = "b") => `<path class="${c}" d="${d}"/>`;
+const L = (d, w, c = "s") => `<path class="${c}" d="${d}" stroke-width="${w}"/>`;
+const O = (x, y, r, c = "b") => `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
+const OV = (x, y, rx, ry, c = "b", rot = 0) => `<ellipse class="${c}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}/>`;
+const EY = (...p) => p.map(([x, y, r = 1.8]) => O(x, y, r, "e")).join("");
+const flip = s => `<g transform="translate(100 0) scale(-1 1)">${s}</g>`;
+const shrink = (s, k) => `<g transform="translate(${50 - 50 * k} ${96 - 96 * k}) scale(${k})">${s}</g>`;
+const flameAt = (x, y, s, c = "e") => `<path class="${c}" transform="translate(${x - 12 * s} ${y - 20 * s}) scale(${s})" d="${I_FLAME}"/>`;
+const teeth = (x0, x1, y, h) => { let d = `M${x0} ${y}`; for (let x = x0; x < x1; x += 8) d += `l4 ${h} 4 ${-h}`; return P(d + "z", "t"); };
+const lanternAt = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${L("M0-4v3", 1.2, "ks")}<path class="b" d="M-3-1h6v2h-6z"/><path class="b" d="M-4 1h8l1 3v8l-1 3h-8l-1-3V4z"/><circle class="lg" cx="0" cy="8" r="3.2"/></g>`;
+const SILS = {
+  rat: o => flip(P("M10 86C8 72 24 62 46 62c12 0 22 4 28 9 6 2 13 4 18 9 1 2-1 4-4 4l-8 1c-6 6-18 8-34 8H22c-6 0-11-2-12-7z")
+    + P("M62 64c-2-8 2-14 8-12 4 2 4 8 2 14z") + L("M12 88C0 86-2 72 8 64", 3.5) + L("M32 92l-2 5M58 92l3 5", 4)
+    + (o.crown ? P("M66 71V56l5 5 5-10 5 10 5-5v15z", "a") : "") + EY([80, 74, 2.2])),
+  bats: () => {
+    const B = "M20 6C18 2 17 2 16 4 12 2 6 2 0 6c4 2 6 6 6 8 3-2 6-2 8 0 1-3 3-3 4-2l2 4 2-4c1-1 3-1 4 2 2-2 5-2 8 0 0-2 2-6 6-8-6-4-12-4-16-2-1-2-2-2-4 2z";
+    const bat = (x, y, s) => `<path class="b" transform="translate(${x} ${y}) scale(${s})" d="${B}"/>` + EY([x + 18.3 * s, y + 7 * s, 1.1 * s], [x + 21.7 * s, y + 7 * s, 1.1 * s]);
+    return bat(4, 36, 1.15) + bat(46, 18, 1.3) + bat(28, 62, 1.05);
+  },
+  moth: () => P("M50 40C40 20 18 14 8 22c-4 12 8 24 26 28-16 6-20 20-12 28 10 2 22-10 28-20 6 10 18 22 28 20 8-8 4-22-12-28 18-4 30-16 26-28-10-8-32-2-42 18z")
+    + OV(50, 52, 5, 16) + L("M48 38c-4-10-8-14-12-16M52 38c4-10 8-14 12-16", 1.8) + O(26, 32, 6, "k") + O(74, 32, 6, "k") + EY([47.5, 40, 1.6], [52.5, 40, 1.6]),
+  wisp: () => P("M50 8c6 16 26 26 26 52 0 18-12 30-26 30S24 78 24 60c0-14 8-20 12-30 2 8 6 14 10 14-2-12-2-24 4-36z")
+    + EY([43, 64, 3], [57, 64, 3]) + P("M44 74q6 5 12 0-6 2-12 0z", "k"),
+  slime: () => P("M10 94c0-24 16-50 40-50s40 26 40 50z") + P("M22 93v5a3 3 0 0 0 6 0v-5zM64 93v7a3 3 0 0 0 6 0v-7z")
+    + O(32, 80, 3, "k") + O(70, 70, 2, "k") + EY([40, 66, 4], [60, 66, 4]),
+  jelly: () => P("M8 94c0-20 10-38 28-38 8 0 12 4 14 8 2-4 6-8 14-8 18 0 28 18 28 38z") + L("M50 66v28", 1.5, "ks") + EY([30, 74, 3], [41, 74, 3], [59, 74, 3], [70, 74, 3]),
+  puff: () => O(50, 58, 32) + P("M38 86h24l4 10H34z") + O(36, 44, 4, "k") + O(62, 40, 5, "k") + O(68, 62, 3.5, "k") + O(36, 68, 3, "k") + EY([44, 56, 2.4], [56, 56, 2.4]),
+  skel: o => {
+    let s = L("M45 64l-2 30M55 64l2 30M50 31v29", 4)
+      + P("M41 22c0-8 4-12 9-12s9 4 9 12c0 4-2 6-3 7v3H44v-3c-1-1-3-3-3-7z")
+      + P("M40 35c0-2 20-2 20 0l-2 15c-3 3-13 3-16 0z") + P("M42 57h16l-3 8H45z")
+      + L("M43 39h14M43 43.5h14M44 48h12", 1.4, "ks") + O(46, 21, 2.6, "k") + O(54, 21, 2.6, "k") + EY([46, 21, 1.1], [54, 21, 1.1]);
+    if (o.prop === "bow") s += L("M41 37l-11 9-6 4M59 37l5 11-10 2", 4) + L("M26 22c-14 16-14 40 0 56", 3) + L("M26 22v56", .8, "as") + L("M54 50H20", 1.2, "as");
+    else s += L("M41 37l-7 13v10M59 37l7 13 4 8", 4) + P("M16 46l17-4 2 16c-1 8-6 12-10 14-5-4-9-10-9-18z") + O(25, 55, 2.5, "k") + L("M70 58l10-32", 2.5, "m-s");
+    return s;
+  },
+  knight: () => P("M40 62l-3 33h10l2-29zM60 62l3 33H53l-2-29z") + P("M34 34c0-3 6-4 16-4s16 1 16 4l-4 30H38z")
+    + OV(35, 35, 8, 6) + OV(65, 35, 8, 6) + P("M27 37l-4 21 6 2 5-18zM73 37l4 21-6 2-5-18z")
+    + P("M40 25c0-11 5-16 10-16s10 5 10 16v6H40z") + P("M50 9c4-6 14-7 21-3-8 0-14 2-18 7z", "a")
+    + P("M42.5 19h15v2.5h-15z", "k") + EY([46, 20.2, 1.1], [54, 20.2, 1.1])
+    + P("M10 44h20v18c0 8-6 14-10 16-4-2-10-8-10-16z") + L("M20 48v24M12 56h16", 1.5, "ks")
+    + P("M70 58h12v3.5h-4.4V90L76 95l-1.6-5V61.5H70z", "m") + P("M74.6 50h2.8v8h-2.8z"),
+  colossus: () => P("M20 96c-4-26-2-56 14-66 8-6 24-6 32 0 16 10 18 40 14 66z") + O(50, 22, 9)
+    + P("M22 44C10 54 8 74 14 86l8-2c-2-12 2-24 8-30zM78 44c12 10 14 30 8 42l-8-2c2-12-2-24-8-30z")
+    + [[38, 46], [56, 42], [46, 62], [64, 64], [32, 74], [54, 82], [68, 84]].map(([x, y]) => O(x, y, 5, "a") + O(x - 1.6, y - .5, 1.2, "k") + O(x + 1.6, y - .5, 1.2, "k")).join("")
+    + O(46.5, 21, 2.2, "k") + O(53.5, 21, 2.2, "k") + EY([46.5, 21, 1], [53.5, 21, 1]),
+  robed: o => {
+    let s = o.gown ? P("M39 34c-9 6-13 18-17 36L8 96h84L78 70c-4-18-8-30-17-36z") : P("M39 34c-7 4-11 12-13 26l-6 36h60l-6-36c-2-14-6-22-13-26z");
+    if (o.hair) s += P("M40 18c-4 12-6 22-10 34l10-4 2-14zM60 18c4 12 6 22 10 34l-10-4-2-14z");
+    if (o.head === "hood") s += P("M50 6c10 4 16 14 14 30H36c-2-16 4-26 14-30z") + OV(50, 26, 7, 8, "k") + (o.prop === "eye" ? OV(50, 26, 4.5, 2.6, "e") + O(50, 26, 1.4, "k") : EY([47, 26, 1.5], [53, 26, 1.5]));
+    else if (o.head === "crown") s += P("M42 24c0-8 4-12 8-12s8 4 8 12c0 6-3 10-8 10s-8-4-8-10z") + P("M41 15V5l4.5 5L50 2l4.5 8L59 5v10z", "a")
+      + (o.skull ? O(46.5, 23, 2.2, "k") + O(53.5, 23, 2.2, "k") : "") + EY([46.5, 23, 1.1], [53.5, 23, 1.1]);
+    else if (o.head === "hat") s += P("M43 18c0 8 3 13 7 13s7-5 7-13z") + P("M28 18h44c-4-3-10-4-14-5-1-7-6-13-16-15 5 5 6 10 4 15-6 1-13 2-18 5z") + EY([47, 23, 1.3], [53, 23, 1.3]);
+    if (o.prop === "flame") s += P("M39 36c-5 8-3 16 5 18l6-4 6 4c8-2 10-10 5-18l-5 4c2 6-2 8-6 6-4 2-8 0-6-6z") + flameAt(50, 48, .55);
+    else s += P("M39 36c-6 6-9 14-8 22l6 2c0-8 3-14 7-18zM61 36c6 6 9 14 8 22l-6 2c0-8-3-14-7-18z");
+    if (o.prop === "candle") s += P("M66 46h5v14h-5z", "t") + flameAt(68.5, 46, .35);
+    if (o.prop === "staff") s += L("M27 22l-4 74", 3) + O(27, 17, 4.5, "e");
+    if (o.prop === "bones") s += L("M27 24l-4 72", 3) + P("M22 18c0-4 2.5-7 6-7s6 3 6 7c0 2.5-1.2 4-2.4 4.5V25h-7.2v-2.5C23.2 22 22 20.5 22 18z", "t") + O(26, 18, 1.1, "k") + O(30, 18, 1.1, "k");
+    if (o.prop === "shovel") s += L("M75 20l-4 64", 3) + P("M64 82h13l-2 14h-9z", "m");
+    if (o.tide) s += L("M24 92c4 6 8-2 12 4s8-2 12 4 8-2 12 4 8-2 12 4", 2, "as");
+    return s;
+  },
+  man: o => {
+    let s = P("M42 64l-4 31h8l3-25zM58 64l4 31h-8l-3-25z") + P("M38 34c0-3 5-4 12-4s12 1 12 4l2 32H36z")
+      + P("M38 35l-10 15 2 8 5-2v-6l7-8zM62 35l8 15-2 8-4-2v-6l-6-8z") + O(50, 21, 9);
+    if (o.wings) s = P("M60 38c10-12 24-14 32-8-8 2-10 8-8 14-6-2-12 0-18 4zM40 38C30 26 16 24 8 30c8 2 10 8 8 14 6-2 12 0 18 4z") + s;
+    if (o.tail) s = L("M56 66c14 10 24 4 26-6", 2.5) + P("M80 56l6 2-4 5z") + s;
+    if (o.head === "hood") s += P("M50 9c10 1 13 11 11 23H39c-2-12 1-22 11-23z") + OV(50, 23, 6, 7, "k") + EY([47.5, 23, 1.3], [52.5, 23, 1.3]);
+    else if (o.head === "tricorn") s += P("M34 16c6-4 12-6 16-6s10 2 16 6c-6-1-10 0-16 2-6-2-10-3-16-2z") + P("M41 14c2-8 16-8 18 0z") + EY([46.5, 22, 1.3], [53.5, 22, 1.3]);
+    else if (o.head === "horns") s += P("M44 14c-6-2-9-8-8-14 3 5 6 7 11 8zM56 14c6-2 9-8 8-14-3 5-6 7-11 8z") + EY([46.5, 21, 1.6], [53.5, 21, 1.6]);
+    if (o.prop === "dagger") s += P("M30 56l-12 9 2 2 12-8z", "m");
+    if (o.prop === "sack") s += P("M62 30c8-12 22-10 24 2s-8 18-20 14z") + L("M64 34l4 6", 1.5, "ks");
+    if (o.prop === "cutlass") s += P("M30 56c-8-6-16-14-20-26 6 8 12 14 22 22z", "m");
+    return o.small ? shrink(s, .72) : s;
+  },
+  bloat: () => P("M42 70l-4 25h10l1-19zM58 70l4 25H52l-1-19z") + OV(50, 56, 26, 22) + O(50, 27, 8.5)
+    + P("M26 50l-8 16 6 4 6-12zM74 50l8 16-6 4-6-12z") + O(40, 52, 3.5, "a") + O(60, 62, 4.5, "a") + O(56, 46, 2.5, "a")
+    + L("M44 31q6 3 12 0", 1.4, "ks") + EY([46.5, 26, 1.4], [53.5, 26, 1.4]),
+  ghoul: o => flip(P("M28 95l4-25c-10-8-10-26 2-34 10-7 24-6 30 2l6 8-4 20 2 29h-8l-4-23H44l-6 23z")
+    + O(72, 42, 9) + P("M70 48l10 2-4 4z", "t")
+    + P("M60 44l16 16 6 24 4 4h-6l-2-4-6-20-14-10zM38 44l-8 18-2 22-4 4h6l3-4 3-20 8-12z")
+    + (o.tatter ? L("M30 60l-8 6M34 72l-9 4M40 52l-7-3", 2.5) : "") + EY([74, 40, 1.6], [78, 41, 1.3])),
+  wraith: () => P("M50 10c10 0 16 8 16 18 8 6 12 18 12 30 0 12-6 20-8 32l-6-8-4 12-6-10-6 12-4-12-6 8-4-12-6 8c-2-12-6-20-6-30 0-12 4-24 12-30 0-10 6-18 16-18z")
+    + P("M66 36l22 8 4-2 2 4-6 2-22 2zM34 36l-22 8-4-2-2 4 6 2 22 2z") + OV(50, 27, 7, 8, "k") + EY([46.5, 26, 1.8], [53.5, 26, 1.8]),
+  spider: () => L("M40 60c-12-12-22-10-32 10M38 64c-12-6-22 0-28 18M40 68c-10 2-18 12-20 26M44 70c-4 8-8 16-10 26M60 60c12-12 22-10 32 10M62 64c12-6 22 0 28 18M60 68c10 2 18 12 20 26M56 70c4 8 8 16 10 26", 3)
+    + OV(50, 44, 18, 16) + OV(50, 66, 13, 10) + P("M45 74l-3 6 5-3zM55 74l3 6-5-3z", "t")
+    + O(41, 40, 2, "a") + O(59, 40, 2, "a") + O(50, 35, 2.5, "a") + EY([45, 64, 1.7], [55, 64, 1.7], [41, 67, 1.2], [59, 67, 1.2]),
+  mite: () => L("M38 74l-12-6-6 10M36 80l-12 4-4 10M40 84l-6 10M62 74l12-6 6 10M64 80l12 4 4 10M60 84l6 10", 3)
+    + OV(50, 74, 18, 13) + P("M40 64c-4-8-2-14 4-16-1 6 0 10 3 13zM60 64c4-8 2-14-4-16 1 6 0 10-3 13z") + L("M38 72h24M40 80h20", 1.3, "ks") + EY([45, 68, 1.6], [55, 68, 1.6]),
+  crab: () => L("M30 78l-10 8-2 10M34 82l-6 10M70 78l10 8 2 10M66 82l6 10", 3)
+    + P("M22 72c0-14 12-22 28-22s28 8 28 22c0 8-12 12-28 12s-28-4-28-12z")
+    + P("M28 62L18 48c-8-2-12-10-8-18 4 6 8 6 12 2 2 8 2 12 0 16l10 12zM72 62l10-14c8-2 12-10 8-18-4 6-8 6-12 2-2 8-2 12 0 16L68 60z")
+    + L("M44 52l-2-8M56 52l2-8", 2) + EY([42, 43, 2], [58, 43, 2]) + L("M32 66q18 6 36 0", 1.3, "ks"),
+  hound: o => flip(P("M14 60c6-10 20-12 36-10 8 1 14-2 18-8l4-8 4 6 4-4 2 8c8 2 12 6 12 10l-6 4h-8c-4 4-8 8-10 12l2 24h-6l-4-22-8-2-10 2-4 22h-6V72c-8-2-12-6-14-10l2 32h-6l-2-24c-6-4-8-12-12-16 6 2 10 4 12 6z")
+    + (o.spikes ? P("M28 52l3-9 3 8 3-10 3 9 3-8 2 8z", "t") : "") + P("M84 58l6 1-4 3z", "t") + EY([82, 48, 1.8])),
+  serpent: o => flip(L("M10 88c20 8 40 4 44-8 4-12-14-18-12-30 2-12 18-16 28-12", 12)
+    + (o.hood ? P("M60 26c-6-10-2-20 6-22 0 8 4 14 10 18-4 2-10 4-16 4z") : "")
+    + P("M64 30c8-4 20-2 26 4 2 4-2 8-8 8-6 2-12 4-18 2z")
+    + (o.fins ? P("M40 60l-14-4 10 10zM46 76l-10 8 12-2z", "a") : "")
+    + (o.ring ? O(90, 37, 3.5, "k") + O(90, 37, 2, "t") : "") + EY([80, 33, 1.8])),
+  drake: () => flip(P("M46 60c-6-20 0-38 14-48 0 12 6 18 12 20-6 4-8 10-10 18z", "a")
+    + P("M8 80c10-2 18-8 26-14 6-6 16-8 26-8 6 0 10-4 12-10l4-8c4-4 12-4 18 0l-2 6-8 2c-2 8-6 14-10 18l2 28h-6l-4-22H52l-4 22h-6V74c-8 4-20 10-34 6z")
+    + P("M88 44l6 2-5 3z", "t") + EY([86, 41, 1.8])),
+  mimic: () => P("M14 60h72v32H14z") + P("M14 56l6-30c2-6 10-8 30-8s28 2 30 8l6 30-6-6H20z")
+    + teeth(20, 80, 50, 6) + teeth(20, 80, 60, -6) + P("M40 62c4 16 20 20 24 12-6 0-10-4-12-12z", "bl") + L("M14 78h72", 1.5, "ks") + EY([38, 34, 2.5], [62, 34, 2.5]),
+  ogre: o => P("M28 94l2-24c-12-4-16-18-12-30 4-10 16-14 32-14s28 4 32 14c4 12 0 26-12 30l2 24H58l-4-20h-8l-4 20z")
+    + P("M42 28c0-10 4-16 10-16s10 6 10 16z") + P("M20 40L8 66l2 12h8l2-12 8-16z")
+    + P("M84 70l12-40c2-6-4-10-8-6L80 66z") + P("M80 40l6 14-4 14-6-2 2-10-6-10z")
+    + (o.spores ? O(28, 32, 7) + O(72, 30, 8) + O(62, 40, 5) + O(30, 33, 2.5, "a") + O(73, 29, 3, "a") + O(36, 60, 2, "a") + O(64, 66, 2.4, "a") : "")
+    + EY([48, 20, 1.6], [56, 20, 1.6]),
+  golem: () => P("M34 34h32l4 32H30z") + P("M42 14h16v18H42z") + P("M20 34h13v36H19zM67 34h13l2 36H68z") + P("M34 64h13v31H32zM53 64h13l2 31H53z")
+    + L("M40 40l6 8-2 8M60 44l-4 10M24 44l4 6M74 52l-3 6", 1.5, "ks") + P("M44 21h12v2.5H44z", "e"),
+  root: () => P("M38 96c2-16 0-32-6-44-4-8-12-12-20-12 8-4 16-2 22 2-2-8-6-16-14-20 10 0 16 8 20 16 2-8 4-16 10-22 6 6 8 14 10 22 4-8 10-16 20-16-8 4-12 12-14 20 6-4 14-6 22-2-8 0-16 4-20 12-6 12-8 28-6 44z")
+    + L("M30 96c4-4 6-8 8-12M70 96c-4-4-6-8-8-12M50 96v-6", 3) + OV(44, 58, 3, 4, "k") + OV(56, 58, 3, 4, "k") + EY([44, 58, 1.4], [56, 58, 1.4]) + L("M44 70q6 6 12 0", 1.4, "ks"),
+  myconid: () => P("M12 40c0-20 18-32 38-32s38 12 38 32c0 4-4 6-10 6H22c-6 0-10-2-10-6z") + P("M36 46c0 14-2 30-4 50h36c-2-20-4-36-4-50z")
+    + P("M36 54l-12 14 2 6 12-12zM64 54l12 14-2 6-12-12z") + O(32, 26, 4, "a") + O(56, 18, 5, "a") + O(70, 32, 3.5, "a") + O(44, 34, 2.5, "a")
+    + EY([44, 56, 1.8], [56, 56, 1.8]),
+  bloom: () => L("M50 96c-2-16 2-30 0-46", 4) + P("M50 80c-10-6-20-4-26 2 10 2 18 2 26-2zM50 70c10-6 20-4 26 2-10 2-18 2-26-2z")
+    + Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return OV(+(50 + 15 * Math.sin(a)).toFixed(1), +(34 - 15 * Math.cos(a)).toFixed(1), 6, 11, "a", i * 45); }).join("")
+    + O(50, 34, 10) + EY([46, 33, 1.6], [54, 33, 1.6]) + L("M46 38q4 3 8 0", 1.3, "ks"),
+  wardenB: () => P("M42 16C30 14 22 6 22-4c6 8 12 12 22 14zM58 16c12-2 20-10 20-20-6 8-12 12-22 14z")
+    + P("M24 96l4-32c-12-6-14-22-6-30 8-6 18-8 28-8s20 2 28 8c8 8 6 24-6 30l4 32H58l-4-26h-8l-4 26z")
+    + P("M40 28c0-12 4-18 10-18s10 6 10 18z") + P("M18 38L6 60l4 12 8-2V58l8-12zM82 38l12 22-4 12-8-2V58l-8-12z")
+    + O(50, 44, 5, "e") + L("M28 50c8 10 16 12 22 8 6 4 14 2 22-8", 1.5, "ks") + EY([46, 20, 1.6], [54, 20, 1.6]),
+  eater: () => P("M8 96C6 70 14 46 34 34c16-10 36-10 50 0 12 10 14 28 10 46l-2 16H76l-2-14H30l-4 14z")
+    + P("M30 56c10-10 32-10 44 0-8 18-34 20-44 0z", "k") + O(52, 64, 5, "lg") + teeth(32, 72, 56, 6)
+    + EY([40, 40, 2], [48, 36, 2.2], [58, 36, 2.2], [66, 40, 2]),
+  bell: () => L("M44 7L32-6M56 7l12-13", 1.5, "as") + P("M50 6c4 0 6 2 6 6 14 4 22 18 22 38v20c0 6 4 10 10 14v6H12v-6c6-4 10-8 10-14V50c0-20 8-34 22-38 0-4 2-6 6-6z")
+    + P("M10 88h80v6H10z") + L("M62 22l-6 14 6 8-4 12", 1.5, "ks") + OV(50, 58, 10, 5.5, "e") + O(50, 58, 3, "k"),
+  mother: () => P("M34 54c-2 16-8 30-14 42h60c-6-12-12-26-14-42z") + L("M20 54c-2 10 2 18-4 26M80 54c2 10-2 18 4 26M30 54c0 8-2 14-6 18M70 54c0 8 2 14 6 18", 2.5)
+    + P("M4 46C4 18 26 4 50 4s46 14 46 42c0 6-6 8-14 8H18C10 54 4 52 4 46z")
+    + [[24, 30, 2.4], [38, 20, 2], [54, 16, 2.6], [70, 24, 2.2], [82, 38, 1.8], [46, 34, 3], [62, 40, 2.2], [30, 44, 1.8]].map(([x, y, r]) => O(x, y, r + 1.6, "k") + O(x, y, r, "e")).join("")
+    + EY([45, 70, 2], [55, 70, 2]),
+};
+const MSIL = {
+  rat: ["rat"], bats: ["bats"], skel: ["skel", { prop: "shield" }], slime: ["slime"], imp: ["man", { head: "horns", tail: 1, wings: 1, small: 1 }], jelly: ["jelly"], moth: ["moth"], bloat: ["bloat"], wisp: ["wisp"],
+  ghoul: ["ghoul"], spider: ["spider"], cultist: ["robed", { head: "hood", prop: "flame" }], mimic: ["mimic"], hound: ["hound"], mite: ["mite"], bandit: ["man", { head: "hood", prop: "dagger" }],
+  eel: ["serpent", { fins: 1 }], lamprey: ["serpent", { ring: 1 }], crab: ["crab"],
+  ghast: ["ghoul", { tatter: 1 }], archer: ["skel", { prop: "bow" }], priest: ["robed", { head: "hood", prop: "candle" }], charnel: ["hound", { spikes: 1 }], robber: ["man", { head: "hood", prop: "sack" }],
+  wraith: ["wraith"], ogre: ["ogre"], serpent: ["serpent", { hood: 1 }], golem: ["golem"], drake: ["drake"], lich: ["robed", { head: "crown", prop: "staff", skull: 1 }], myconid: ["myconid"], sporeling: ["sporeling"], puff: ["puff"], root: ["root"],
+  knight: ["knight"], ratking: ["rat", { crown: 1 }], queen: ["robed", { head: "crown", hair: 1, gown: 1 }], captain: ["man", { head: "tricorn", prop: "cutlass" }], hulk: ["ogre", { spores: 1 }],
+  keeper: ["robed", { head: "hood", prop: "shovel" }], witch: ["robed", { head: "hat", tide: 1 }], bloom: ["bloom"], ossuarist: ["robed", { head: "hood", prop: "bones" }], colossus: ["colossus"], seer: ["robed", { head: "hood", prop: "eye" }],
+  warden: ["wardenB"], eater: ["eater"], bell: ["bell"], mother: ["mother"],
+};
+const SILMEMO = {};
+function silSVG(key, cls = "") {
+  const inner = SILMEMO[key] || (SILMEMO[key] = (() => { const [f, o = {}] = MSIL[key] || ["slime"]; return f === "sporeling" ? shrink(SILS.myconid(), .62) : SILS[f](o); })());
+  return `<svg class="sil ${cls}" viewBox="0 0 100 100" style="--c:${MONSTERS[key].col}" aria-hidden="true">${inner}</svg>`;
+}
+// Heroes face right, toward the enemies, and carry the light.
+const HSIL = { warden: { head: "helm", shield: 1 }, rogue: { head: "hood", prop: "dagger" }, lamp: { head: "brim", pole: 1 }, alch: { head: "brim", prop: "flask" }, ringer: { head: "brim", prop: "bell" }, penitent: { head: "cowl", robe: 1, candle: 1 }, sharp: { head: "top", prop: "cards" } };
+function heroSVG(k, attrs = "") {
+  const o = HSIL[k] || {};
+  let s = "";
+  if (o.shield) s += O(30, 50, 14) + O(30, 50, 3.5, "a");
+  if (o.robe) s += P("M38 30c-6 6-8 16-10 30l-4 36h44l-4-36c-2-14-4-24-10-30z");
+  else s += P("M41 64l-3 31h8l2-25zM55 64l3 31h-8l-2-25z") + P("M40 64h16l-4 7h-8z") + P("M37 31c-7 9-9 29-11 53l8-4 2-30z") + P("M36 32c2-2 6-3 10-3s8 1 10 3l2 34H34z");
+  s += O(46, 20, 8.5);
+  if (o.head === "helm") s += P("M37 20c0-8 4-11 9-11s9 3 9 11v3H37z") + P("M51 18h2.5v9H51z");
+  if (o.head === "hood") s += P("M46 8c8 1 12 10 10 22H36c-2-12 2-21 10-22z") + P("M38 12c-4 2-8 8-8 14l7-2z");
+  if (o.head === "brim") s += P("M32 15h28c-2-2-6-3-8-3 0-5-3-7-6-7s-6 2-6 7c-2 0-6 1-8 3z");
+  if (o.head === "top") s += P("M36 14h21v1.6H36zM40 14V3h13v11z");
+  if (o.head === "cowl") s += P("M46 7c9 1 13 11 11 24H35c-2-13 2-23 11-24z");
+  s += P("M38 34l-6 16 2 10 4-2v-8l4-10z");
+  if (o.prop === "dagger") s += P("M33 58l-5 14 2 1 6-13z", "m");
+  if (o.prop === "bell") s += P("M30 59c0-4 2-6 5-6s5 2 5 6v4H30z", "a") + O(35, 64.5, 1.5, "a");
+  if (o.prop === "flask") s += P("M28 50h9v9h-9z") + P("M31 62h4v2c2 1 3 2 3 4a4 4 0 0 1-8 0c0-2 1-3 3-4z", "e");
+  if (o.prop === "cards") s += `<g transform="translate(32 57)"><rect class="t" x="-4" y="-7" width="7" height="10" rx="1" transform="rotate(-25)"/><rect class="t" x="-3" y="-8" width="7" height="10" rx="1"/><rect class="t" x="-2" y="-7" width="7" height="10" rx="1" transform="rotate(25)"/></g>`;
+  if (o.pole) s += P("M54 34l10 8 2 6-4 2-8-6z") + L("M40 94l34-78", 2.6) + lanternAt(76, 14, 1.25);
+  else s += P("M54 34l12 12 4 4-4 3-6-6-8-5z") + (o.candle ? P("M66 50h5v10h-5z", "t") + flameAt(68.5, 50, .32, "lg") : lanternAt(69, 54, 1));
+  return `<svg class="sil hero" ${attrs} viewBox="0 0 100 100" style="--c:${HEROES[k].col}" aria-hidden="true">${s}</svg>`;
+}
+function mTitleArt() {
+  const eyes = [[222, 62], [256, 44], [282, 82], [208, 100], [298, 54], [246, 110]].map(([x, y], i) => `<g class="m-eyes" style="animation-delay:${i * .7}s"><circle cx="${x + 4}" cy="${y}" r="7.5"/><circle cx="${x}" cy="${y}" r="2.2"/><circle cx="${x + 8}" cy="${y}" r="2.2"/></g>`).join("");
+  let rays = "";
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, r1 = 13, r2 = i % 2 ? 46 : 70; rays += `M${(116 + Math.cos(a) * r1).toFixed(1)} ${(81 + Math.sin(a) * r1).toFixed(1)}L${(116 + Math.cos(a) * r2).toFixed(1)} ${(81 + Math.sin(a) * r2).toFixed(1)}`; }
+  return `<svg class="m-titleart" viewBox="0 0 320 150" aria-hidden="true">
+    <path d="M196 0H320V150H214c-22-26-30-58-22-92 3-18 4-38 4-58z" fill="url(#wc-x)"/><path d="M196 0c0 20-1 40-4 58-8 34 0 66 22 92" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="${rays}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    ${eyes}<path d="M0 128h138v8h30v8h30v8H0z" fill="currentColor"/><path d="M0 124h138" stroke="currentColor" stroke-width="1"/>
+    ${heroSVG("warden", 'x="40" y="22" width="110" height="110"')}</svg>`;
+}
+
+// ---------- Screens ----------
+function mLog() {
+  const ms = S.msgs.slice(-2);
+  return `<div class="m-log">${ms.map((m, i) => `<p class="${i === ms.length - 1 ? "new" : ""}">${m}</p>`).join("")}</div>`;
+}
+function mWhere() {
+  return [S.dname, S.wild ? tr("wild", "salvaje") : "", S.daily ? tr("daily", "diario") : "", S.asc ? `asc ${S.asc}` : ""].filter(Boolean).join(" · ");
+}
+function mHud() {
+  const h = HEROES[S.hero], pct = (v, m) => clamp(v / m, 0, 1) * 100;
+  const fight = S.phase === "room" && S.room && S.room.type === "fight";
+  const items = Array.from({ length: cap() }, (_, i) => {
+    const id = S.items[i]; if (!id) return `<span class="m-slot empty"></span>`;
+    const live = fight && !S.st.stun && !(id === "smoke" && S.room.boss), ms = `item:${id}:${i}`;
+    const attrs = live ? `${id === "smoke" ? 'data-act="smoke"' : `data-act="item" data-arg="${id}"`} data-msel="${ms}"` : `data-tip="item:${id}"`;
+    return `<button class="m-slot ${mSel === ms ? "sel" : ""}" ${attrs} style="color:${ITEMS[id].col}" aria-label="${esc(ITEMS[id].name)}">${ico(ITEM_ICON[id])}</button>`;
+  }).join("");
+  const relics = S.relics.map(r => `<button class="m-relic" data-tip="relic:${r}" style="color:${RELICS[r].style ? "#c3a8f0" : "#e8a23a"}" aria-label="${esc(RELICS[r].name)}">${ico("relic")}</button>`).join("");
+  const chips = [S.poison ? chipI("drop", S.poison, "#9fd35f", tr("poison", "veneno")) : "", S.st.burn ? chipI("flame", S.st.burn, "#ef6b3a", tr("burn", "quema")) : "",
+    S.st.stun ? chipT(tr("stunned", "aturdido"), "#8cc6dc") : "", S.st.weak ? chipT(tr("weak", "débil"), "#c3a8f0") : ""].join("");
+  $("mHud").innerHTML = `<div class="m-top">
+      <button class="m-port" data-mhero="1" style="--c:${h.col}" aria-label="${esc(h.name)}">${heroSVG(S.hero)}</button>
+      <div class="m-bars">
+        <div class="m-bar hp" id="mHpBar"><i style="width:${pct(S.hp, S.maxHp)}%"></i>${ico("heart")}<b>${Math.max(0, S.hp)}</b><small>/${S.maxHp}</small></div>
+        <div class="m-bar oil"><i style="width:${has("blood") ? 100 : pct(S.oil, S.maxOil)}%"></i>${ico("flame")}<b>${has("blood") ? "∞" : S.oil}</b><small>${has("blood") ? "" : "/" + S.maxOil}</small></div>
+      </div>
+      <div class="m-stats"><span class="m-gold">${ico("coin")}<b>${S.gold}</b></span><span class="m-floor">${ico("stairs")}<b>${S.row || 0}</b><small>/${ROWS}</small></span></div>
+      <button class="m-menu" id="mMenu" aria-label="${tr("Open menu", "Abrir menú")}">${ico("menu")}</button>
+    </div>
+    <div class="m-belt">
+      <span class="m-stat" title="${tr("attack", "ataque")}">${ico("sword")}<b>${atkVal()}</b></span><span class="m-stat" title="${tr("block", "bloqueo")}">${ico("shield")}<b>${defVal()}</b></span>${chips}
+      ${cap() ? `<span class="m-sep"></span>${items}` : ""}${relics ? `<span class="m-sep"></span>${relics}` : ""}
+      ${isDeck() ? `<span class="m-sep"></span><button class="m-deck" data-tip="deck:">${ico("cards")}<b>${S.deck.length}</b></button>` : ""}
+      ${S.keys ? `<span class="m-key">${ico("key")}${S.keys > 1 ? `<b>${S.keys}</b>` : ""}</span>` : ""}
+    </div>`;
+}
+
+const mRowY = r => 62 + (r - 1) * 78 + Math.floor((r - 1) / 5) * 48;
+function mNodeArt(n) {
+  if (n.hide && !has("eye") && !n.visited) return [ico("door"), "#c89b4a", "door"];
+  if (n.type === "monster" || n.type === "elite") return [silSVG(n.enc[0], "mini"), MONSTERS[n.enc[0]].col, n.type];
+  if (n.type === "boss") return [silSVG(n.key, "mini"), MONSTERS[n.key].col, "boss"];
+  return [ico(ROOM_ICON[n.type]), nodeLook(n)[1], n.type];
+}
+function mMap() {
+  const reach = reachable(), H = mRowY(ROWS) + 70, cur = S.pos, nodes = Object.values(S.map.nodes);
+  const trod = new Set(); for (let i = 1; i < S.trail.length; i++) trod.add(S.trail[i - 1] + ">" + S.trail[i]);
+  const x = n => +(6 + ((n.lane + 0.5) / LANES) * 88 + ((hashStr(n.id) % 5) - 2) * 0.9).toFixed(2);
+  let lines = "";
+  for (const n of nodes) for (const id of n.next) {
+    const m = node(id), y1 = mRowY(n.row), y2 = mRowY(m.row), ym = (y1 + y2) / 2;
+    const cls = trod.has(n.id + ">" + id) ? "trod" : (n.id === cur && !S.jump && reach.includes(id)) ? "open" : "";
+    lines += `<path class="${cls}" d="M${x(n)} ${y1}C${x(n)} ${ym} ${x(m)} ${ym} ${x(m)} ${y2}"/>`;
+  }
+  const order = [...reach].sort((a, b) => node(a).lane - node(b).lane);
+  let html = "";
+  for (const n of nodes) {
+    const [art, col, kind] = mNodeArt(n), ri = order.indexOf(n.id), isCur = n.id === cur;
+    const cls = ["m-node", "k-" + kind, ri >= 0 ? "reach" : "", n.visited ? "visited" : "", isCur ? "cur" : ""].join(" ");
+    const many = n.type === "monster" && n.enc.length > 1 && kind !== "door";
+    html += `<button class="${cls}" data-node="${n.id}" ${ri >= 0 && ri < 9 ? `data-k="${ri + 1}"` : ""} style="left:${x(n)}%;top:${mRowY(n.row)}px;--c:${col}" aria-label="${esc(nodeLook(n)[2])}">${isCur ? heroSVG(S.hero) : art}${many ? `<em>×${n.enc.length}</em>` : ""}${n.ironKey ? `<i class="m-keyb">${ico("key")}</i>` : ""}</button>`;
+  }
+  let deco = "";
+  areasOf(S).forEach((a, i) => {
+    const b = BIOMES[a], top = mRowY(i * 5 + 1) - 50, bot = i < 2 ? mRowY(i * 5 + 6) - 50 : H;
+    deco += `<div class="m-band" style="top:${top}px;height:${bot - top}px;--bio:${b.col}"><span>${b.name}</span></div>`;
+  });
+  for (let r = 1; r <= ROWS; r++) deco += `<span class="m-rowl ${r === S.row ? "now" : ""}" style="top:${mRowY(r)}px">${r}</span>`;
+  const nb = BIOMES[areaOf(Math.min(ROWS, S.row + 1))];
+  const notes = [`<p><b>${nb.name}.</b> ${nb.rule}</p>`, ...(S.omens || []).map(k => `<p class="omen"><b>${OMENS[k].name}.</b> ${OMENS[k].txt}</p>`)];
+  if (S.bounty) { const B = BOUNTIES[S.bounty.id], [hv, nn] = B.prog(); notes.push(`<p>${S.bounty.done ? "✓ " : ""}<b>${tr("Bounty", "Encargo")}.</b> ${B.txt}${nn > 1 && !S.bounty.done ? ` (${Math.min(hv, nn)}/${nn})` : ""} · <span class="gold">+${B.r} ${tr("embers", "brasas")}</span></p>`); }
+  $("mStage").className = "m-stage m-onmap";
+  $("mStage").innerHTML = `<div class="m-head"><div><b>${S.jump ? tr("Jump: pick a room two floors down", "Salto: elige una sala dos pisos más abajo") : S.pos ? tr("Choose your path", "Elige tu camino") : tr("Choose where to begin", "Elige por dónde empezar")}</b><small>${mWhere()}</small></div><span class="m-cost">${ico("flame")}${tr(`${stepCost()} oil a step`, `${stepCost()} de aceite por paso`)}</span></div>
+    <div class="m-mapwrap" id="mMapwrap"><div class="m-map" style="height:${H}px">${deco}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${lines}</svg>${html}</div></div>
+    <div class="m-notes">${notes.join("")}</div>${mLog()}`;
+  const w = $("mMapwrap");
+  w.style.scrollBehavior = "auto"; w.scrollTop = Math.max(0, mRowY(Math.max(1, S.row)) - w.clientHeight * 0.3); w.style.scrollBehavior = "";
+}
+
+function foeTip(m) {
+  const b = MB(m), it = intentOf(m), [lbl, f] = INTENTS[it];
+  const now = m.st.stun ? tr("Stunned: does nothing this turn.", "Aturdido: no hace nada este turno.") : `${lbl}: ${plain(f(monsterDamage(m, it), m))}.`;
+  return [`${monName(m)} (${Math.max(0, m.hp)}/${m.maxHp}). ${now}`, m.trait ? `${TRAITS[m.trait].name}: ${TRAITS[m.trait].txt}.` : "", b.txt].filter(Boolean).join(" ");
+}
+function mFight() {
+  const room = S.room, boss = room.boss, multi = room.mons.length > 1, bi = areaOf(Math.max(1, S.row)), bio = BIOMES[bi];
+  const aiming = !!mSel;
+  const foes = room.mons.map((m, i) => {
+    const mb = MB(m), it = intentOf(m);
+    const ib = m.st.stun ? `<span class="m-intent k-stun">${ico("star")}<small>${tr("stunned", "aturdido")}</small></span>`
+      : (() => { const n = intentNum(m, it); return `<span class="m-intent k-${intentKind(it)}">${ico(INTENT_ICON[it])}${n != null ? `<b>${n}</b>` : ""}${S.foresight ? `<span class="m-then">${ico(INTENT_ICON[intentOf(m, 1)])}</span>` : ""}</span>`; })();
+    const arm = (mb.armor || 0) + (m.armor || 0);
+    const sts = [m.trait ? chipT(TRAITS[m.trait].name.toLowerCase(), TRAITS[m.trait].col) : "", arm ? chipI("shield", arm, "#cfc2a4", tr("armour", "armadura")) : "",
+      m.st.poison ? chipI("drop", m.st.poison, "#9fd35f") : "", m.st.burn ? chipI("flame", m.st.burn, "#ef6b3a") : "", m.st.bleed ? chipI("drop", m.st.bleed, "#e0493c") : "",
+      m.st.weak ? chipT(tr("weak", "débil"), "#c3a8f0") : "", m.stolen ? chipI("coin", m.stolen, "#e8a23a") : "", m.risen ? chipT(tr("risen", "alzado")) : "",
+      m.split ? chipT(tr("splits", "se divide")) : "", mb.dark ? chipT(tr("hungry for dark", "ávido de oscuridad"), "#7d8cc0") : ""].join("");
+    const sel = i === room.target && (multi || aiming);
+    return `<button class="m-foe ${mb.elite ? "elite" : ""} ${mb.boss ? "boss" : ""} ${sel ? "sel" : ""} ${aiming ? "aim" : ""}" data-target="${i}" style="--c:${mb.col}" aria-label="${esc(monName(m))}">
+      ${ib}<span class="m-silbox">${silSVG(m.key)}</span><span class="m-fname">${monName(m)}</span>
+      <span class="m-hp"><i style="width:${clamp(m.hp / m.maxHp, 0, 1) * 100}%"></i><b>${Math.max(0, m.hp)}/${m.maxHp}</b></span><span class="m-sts">${sts}</span></button>`;
+  }).join("");
+  const heroChips = [defVal() ? chipI("shield", defVal(), "#cfc2a4", tr("block against every hit", "bloqueo contra cada golpe")) : "", S.corrode ? chipT(tr(`corroded −${S.corrode}`, `corroído −${S.corrode}`), "#c4703f") : "",
+    S.riposte ? chipT(tr(`riposte +${S.riposte}`, `réplica +${S.riposte}`), "#e8a23a") : "", S.mortify ? chipT(tr("next strike ×3", "próximo golpe ×3"), "#c3a8f0") : "",
+    S.st.weak ? chipT(tr("weak", "débil"), "#c3a8f0") : "", S.poison ? chipI("drop", S.poison, "#9fd35f") : "", S.st.burn ? chipI("flame", S.st.burn, "#ef6b3a") : "", S.st.stun ? chipT(tr("stunned", "aturdido"), "#8cc6dc") : ""].join("");
+  // The hand. Non-deck heroes get Strike, Guard and their skill as cards.
+  const t = target(), tIt = intentOf(t), sd = strikePreview();
+  const heavyComing = alive().some(m => !m.st.stun && intentOf(m) === "heavy");
+  const skKey = HEROES[S.hero].skill, sk = SKILLS[skKey];
+  const forbids = tr("the Glass Sword forbids it", `${the_(RELICS.glass)} lo prohíbe`);
+  const cards = [];
+  if (S.st.stun) cards.push({ name: tr("Shake it off", "Sacudirse"), desc: tr("you are stunned this turn", "estás aturdido este turno"), type: "skill", icon: "star", act: "recover", hot: true, instant: true });
+  else {
+    if (isDeck()) room.hand.forEach((c, i) => {
+      const [type, icon] = CARD_LOOK[c], off = cardOff(c), guard = !!CARDS[c].guard;
+      cards.push({ name: CARDS[c].name, desc: off && guard ? forbids : CARDS[c].d(), type, icon, act: "card", arg: i, off, aim: type === "atk" && c !== "sweep",
+        hot: !off && (guard ? heavyComing : (!heavyComing && tIt !== "evade" && c !== "feint" && c !== "bandage")) });
+    });
+    else {
+      cards.push({ name: tr("Strike", "Golpear"), desc: tr(`deal ${sd}${has("dice") ? " (roll)" : ""}${t.st.bleed ? ` +${t.st.bleed} bleed` : ""}`, `inflige ${sd}${has("dice") ? " (tirada)" : ""}${t.st.bleed ? ` +${t.st.bleed} sangrado` : ""}`), type: "atk", icon: "sword", act: "strike", aim: true, hot: !heavyComing && tIt !== "evade" });
+      cards.push({ name: tr("Guard", "Cubrirse"), desc: has("glass") ? forbids : tr(`block ${2 + defVal() * 3} per hit`, `bloquea ${2 + defVal() * 3} por golpe`), type: "def", icon: "shield", act: "guard", off: has("glass"), hot: heavyComing });
+    }
+    const skOff = (sk.once && S.skillUsed) || (skKey === "brew" && S.items.length >= cap()) || (skKey === "flare" && S.oil < 2 && !has("blood"));
+    cards.push({ name: sk.name, desc: sk.d(), type: "hero", icon: SKILL_ICON[skKey], act: "skill", off: skOff, tag: sk.once ? tr("once", "una vez") : "", aim: skKey === "bash" || skKey === "cheap" });
+  }
+  const n = cards.length;
+  const hand = cards.map((c, i) => {
+    const ms = c.arg !== undefined ? `card:${c.arg}` : `act:${c.act}`, off = i - (n - 1) / 2;
+    return mCard({ ...c, cls: `${c.hot ? "hot" : ""} ${mSel === ms ? "sel" : ""}`, style: `--r:${(off * 3.5).toFixed(1)}deg;--y:${(off * off * 3).toFixed(1)}px`,
+      attrs: `data-act="${c.act}" ${c.arg !== undefined ? `data-arg="${c.arg}"` : ""} ${c.instant ? "" : `data-msel="${ms}"`} ${c.off ? "" : `data-k="${K()}"`}` });
+  }).join("");
+  const selCard = cards.find(c => mSel === (c.arg !== undefined ? `card:${c.arg}` : `act:${c.act}`));
+  const hint = selCard ? (selCard.aim && multi ? tr("Tap an enemy to play it on them, or tap the card again", "Toca a un enemigo para usarla contra él, o toca la carta otra vez") : tr("Tap the card again to play it", "Toca la carta otra vez para jugarla"))
+    : mSel ? tr("Tap the item again to use it", "Toca el objeto otra vez para usarlo")
+    : S.st.stun ? "" : multi ? tr("Tap a card to read it · tap an enemy to target it", "Toca una carta para leerla · toca a un enemigo para apuntarle") : tr("Tap a card to read it, again to play it", "Toca una carta para leerla y otra vez para jugarla");
+  const oilWord = has("blood") ? tr("health", "vida") : tr("oil", "aceite");
+  let pills = "";
+  if (!S.st.stun) {
+    if (isDeck() && room.hand.every(cardOff)) pills += `<button class="m-pill hot" data-act="pass" data-k="${K()}">${tr("Pass", "Pasar")}<small>${tr("wait for a new hand", "espera otra mano")}</small></button>`;
+    if (room.fresh && !boss) pills += `<button class="m-pill" data-act="sneak" data-k="${K()}">${tr("Sneak past", "Escabullirse")}<small>${tr(`${sneakCost()} ${oilWord}, no reward`, `${sneakCost()} de ${oilWord}, sin botín`)}</small></button>`;
+    if (!boss) pills += `<button class="m-pill" data-act="flee" data-k="${K()}">${tr("Flee", "Huir")}<small>${tr("2 oil, a parting hit", "2 de aceite, un golpe")}</small></button>`;
+  }
+  const piles = isDeck() ? [`<button class="m-pile draw" data-tip="deck:">${ico("cards")}<b>${room.draw.length}</b><small>${tr("draw", "mazo")}</small></button>`, `<span class="m-pile disc"><small>${tr("discard", "descarte")}</small><b>${room.disc.length}</b></span>`] : ["", ""];
+  $("mStage").className = "m-stage m-onfight";
+  $("mStage").innerHTML = `<div class="m-arena ${room.elite ? "elite" : ""} ${boss ? "boss" : ""}" style="--bio:${bio.col}">
+      <div class="m-head"><div><b>${boss ? tr("The bottom of the Deep", "El fondo del abismo") : room.elite ? `${tr("Elite", "Élite")} · ${bio.name}` : bio.name}</b><small>${tr(`floor ${S.row} of ${ROWS}`, `piso ${S.row} de ${ROWS}`)}</small></div></div>
+      ${mLog()}
+      <div class="m-field"><div class="m-heroside" style="--c:${HEROES[S.hero].col}"><span class="m-silbox hero" id="mHeroSil">${heroSVG(S.hero)}</span><span class="m-sts">${heroChips}</span></div><div class="m-foes n${room.mons.length}">${foes}</div></div></div>
+    <div class="m-handzone"><div class="m-hint">${hint}</div><div class="m-hand" style="--n:${n}">${hand}</div><div class="m-under">${piles[0]}${pills}${piles[1]}</div></div>`;
+}
+function mRoom() {
+  const v = roomView(), r = S.room;
+  $("mStage").className = `m-stage m-onroom r-${r.type}`;
+  $("mStage").innerHTML = `<div class="m-room" style="--c:${v.col}"><div class="m-roomart">${ico(ROOM_ICON[r.type])}</div><h2>${v.name}</h2><p class="m-rbody">${v.body}</p><div class="cmds m-choices">${v.acts}</div></div>${mLog()}`;
+}
+function mFloat(el, txt, cls) {
+  if (!el) return;
+  const app = $("mApp"), a = app.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const f = document.createElement("div"); f.className = "m-float " + cls; f.textContent = txt;
+  f.style.left = (r.left - a.left + r.width / 2) + "px"; f.style.top = (r.top - a.top + r.height * 0.4) + "px";
+  app.appendChild(f); setTimeout(() => f.remove(), 1200);
+}
+// Compare with the last frame to float damage and healing numbers over whoever changed.
+function mDiff() {
+  const fight = S.room && S.room.type === "fight" ? S.room : null;
+  const now = { run: S, room: S.room, hp: S.hp, mons: fight ? fight.mons.map(m => [m.key, m.hp]) : [] }, p = mLast; mLast = now;
+  if (!p || p.run !== S) return;
+  const dh = S.hp - p.hp, hs = $("mHeroSil");
+  if (dh) { mFloat(hs || $("mHpBar"), (dh > 0 ? "+" : "") + dh, dh > 0 ? "heal" : "dmg"); if (dh < 0 && hs) hs.classList.add("hit"); }
+  if (fight && p.room === fight) {
+    const els = $("mStage").querySelectorAll(".m-foe");
+    now.mons.forEach(([k, hp], i) => { const q = p.mons[i]; if (q && q[0] === k && q[1] !== hp && els[i]) { const d = hp - q[1]; mFloat(els[i].querySelector(".m-silbox"), (d > 0 ? "+" : "") + d, d > 0 ? "heal" : "dmg"); if (d < 0) els[i].classList.add("hit"); } });
+  }
+}
+function mRender() {
+  keyN = 0;
+  if (mSel && !(S.phase === "room" && S.room && S.room.type === "fight")) mSel = null;
+  mHud();
+  if (S.phase === "map" || S.phase === "relic" || S.phase === "card" || S.phase === "over") mMap();
+  else if (S.room && S.room.type === "fight") mFight();
+  else if (S.room) mRoom();
+  mDiff();
+}
+// Returns true when the tap was handled here (selection, targeting); false lets handle() run it.
+function mClick(b) {
+  const ds = b.dataset;
+  if (b.id === "mMenu") { mSel = null; if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); return true; }
+  if (ds.mhero && S) { const h = HEROES[S.hero], sk = SKILLS[h.skill]; showTip(`${h.name}: ${tr(`attack ${atkVal()}, block ${defVal()}`, `ataque ${atkVal()}, bloqueo ${defVal()}`)}. ${sk.name}: ${plain(sk.d())}.`); return true; }
+  if (!S || screen !== "none" || S.phase !== "room" || !S.room || S.room.type !== "fight") return false;
+  if (ds.msel) {
+    if (mSel !== ds.msel) {
+      mSel = ds.msel;
+      if (mSel.startsWith("item:")) { const id = mSel.split(":")[1]; showTip(`${ITEMS[id].name}: ${ITEMS[id].txt}`); } else showTip("");
+      mRender(); return true;
+    }
+    mSel = null; return false;
+  }
+  if (ds.target !== undefined) {
+    const i = +ds.target, m = S.room.mons[i]; if (!m) return true;
+    if (mSel) { S.room.target = i; const c = $("mApp").querySelector(`[data-msel="${mSel}"]`); mSel = null; if (c && !c.disabled) handle(c); else render(); return true; }
+    S.room.target = i; showTip(foeTip(m)); render(); return true;
+  }
+  if (ds.act) mSel = null;
+  return false;
+}
 
 // ---------- Overlay screens ----------
 function heroOk(k) { return !HEROES[k].unlock || owned(HEROES[k].unlock); }
@@ -1886,11 +2672,11 @@ function titleHTML() {
   const dh = HEROES[dailyHero(d)];
   const ui = (act, name, desc, o = {}) => cmd(act, name, desc, o);
   return `
-<pre class="art" aria-hidden="true">###########      #######
+${MOD() ? mTitleArt() : `<pre class="art" aria-hidden="true">###########      #######
 #.........#      #.....#
 #...<span class="at">@</span>.....<span class="dr">+</span>######<span class="dr">+</span>..<span class="r">r</span>..#
 #.........#      #...<span class="st">&gt;</span>.#
-###########      #######</pre>
+###########      #######</pre>`}
     <h1>Lantern Deep</h1>
     <p>${tr("Fifteen floors through three places that should stay buried. Chart a path, read every monster's next move, and keep the lantern lit. Something different waits at the bottom each time.", "Quince pisos a través de tres lugares que deberían seguir enterrados. Traza un camino, lee el próximo movimiento de cada monstruo y mantén el farol encendido. Al fondo te espera algo distinto cada vez.")}</p>
     <ul class="rules">
@@ -1907,6 +2693,7 @@ function titleHTML() {
       ${ui("t-unlocks", tr("Unlocks", "Desbloqueos"), `<span class="gold">${meta.embers} ${tr("embers", "brasas")}</span>`)}
       ${ui("t-codex", tr("Codex", "Códice"), tr("bestiary, relics, past runs", "bestiario, reliquias, partidas"))}
       ${ui("t-backup", tr("Save backup", "Copia de seguridad"), tr("export or import progress", "exporta o importa tu progreso"))}
+      ${ui("t-ui", tr(`Look: ${MOD() ? "woodcut" : "terminal"}`, `Estilo: ${MOD() ? "grabado" : "terminal"}`), MOD() ? tr("switch to the classic terminal", "cambiar a la terminal clásica") : tr("switch to the woodcut print: cards, creatures, an illustrated map", "cambiar al grabado: cartas, criaturas y un mapa ilustrado"), { hot: !MOD() })}
       ${ui("t-sound", tr(`Sound: ${meta.sound ? "on" : "off"}`, `Sonido: ${meta.sound ? "sí" : "no"}`), "")}
       ${ui("t-haptics", tr(`Vibration: ${meta.haptics ? "on" : "off"}`, `Vibración: ${meta.haptics ? "sí" : "no"}`), tr("Android only", "solo Android"))}
       ${ui("t-lang", tr("Language: English", "Idioma: Español"), tr("switch to Spanish", "cambiar a inglés"))}
@@ -1968,13 +2755,13 @@ function seedHTML() {
 function heroesHTML() {
   const list = Object.keys(HEROES).map(k => {
     const h = HEROES[k], ok = heroOk(k), n = K(), u = UNLOCKS.find(x => x.id === h.unlock);
-    return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}><span class="g" style="color:${h.col}">@</span><span><b>${n}. ${h.name}</b><div class="d">${h.txt} ${tr("Skill", "Habilidad")}: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">${tr(`hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}`, `vida ${h.hp} · atq ${h.atk} · bloq ${h.def} · aceite ${h.oil}`)}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} ${tr("embers", "brasas")}`}</span></button>`;
+    return `<button class="pick" data-hero="${k}" data-k="${n}" ${ok ? "" : "disabled"}>${MOD() ? `<span class="m-hsil" style="--c:${h.col}">${heroSVG(k)}</span>` : `<span class="g" style="color:${h.col}">@</span>`}<span><b>${n}. ${h.name}</b><div class="d">${h.txt} ${tr("Skill", "Habilidad")}: <span class="spell">${SKILLS[h.skill].name}</span>.</div><div class="s">${tr(`hp ${h.hp} · atk ${h.atk} · block ${h.def} · oil ${h.oil}`, `vida ${h.hp} · atq ${h.atk} · bloq ${h.def} · aceite ${h.oil}`)}</div></span><span class="r ${ok ? "" : "no"}">${ok ? "" : `${u.cost} ${tr("embers", "brasas")}`}</span></button>`;
   }).join("");
   const asc = meta.ascMax && !pendingWild ? `<div class="sec">${tr("Ascension", "Ascensión")} <span>${tr("harder runs, more embers", "partidas más duras, más brasas")}</span></div>
     <div class="stepper"><button data-asc="-1" ${pendingAsc <= 0 ? "disabled" : ""} aria-label="${tr("Lower ascension", "Bajar Ascensión")}">−</button><b>${pendingAsc}</b><button data-asc="1" ${pendingAsc >= meta.ascMax ? "disabled" : ""} aria-label="${tr("Raise ascension", "Subir Ascensión")}">+</button><span class="d" style="color:var(--dim);font-size:.78rem">${pendingAsc ? tr(`+${pendingAsc * 10}% score and embers`, `+${pendingAsc * 10}% de puntaje y brasas`) : "normal"}</span></div>
     ${pendingAsc ? `<ol class="asc">${ASC.slice(1, pendingAsc + 1).map(a => `<li>${a}</li>`).join("")}</ol>` : ""}` : "";
   const wildNote = pendingWild ? `<p class="wildnote">${tr("Wild Deep: every monster may carry a trait, two omens bend the dungeon, and a sealed reliquary waits for whoever finds its key. Scores ×1.3, embers ×1.25.", "Abismo Salvaje: cualquier monstruo puede llevar un rasgo, dos presagios tuercen la mazmorra y un relicario sellado espera a quien encuentre su llave. Puntaje ×1.3, brasas ×1.25.")}</p>` : "";
-  return `<div class="sec">${pendingSeed != null ? `${tr("Seed", "Semilla")} ${seedCode(pendingSeed, pendingWild)}` : pendingWild ? tr("Wild descent", "Descenso salvaje") : tr("New descent", "Nuevo descenso")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div><h2>${tr("Who goes down?", "¿Quién baja?")}</h2>${wildNote}${asc}<div>${list}</div>`;
+  return `<div class="sec">${pendingSeed != null ? `${tr("Seed", "Semilla")} ${seedCode(pendingSeed, pendingWild)}` : pendingWild ? tr("Wild descent", "Descenso salvaje") : tr("New descent", "Nuevo descenso")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div><h2>${tr("Who goes down?", "¿Quién baja?")}</h2>${wildNote}${asc}<div class="${MOD() ? "m-heroes" : ""}">${list}</div>`;
 }
 function unlocksHTML() {
   const cats = ["Heroes", "Relics", "Rooms", "Perks"];
@@ -1998,7 +2785,7 @@ function codexHTML() {
     const groups = [[tr("The Crypt", "La Cripta"), m => m.tier === 1 && !m.elite && !m.boss], [tr("Drowned Caves", "Cuevas Anegadas"), m => m.tier === 2 && !m.area && !m.elite && !m.boss], [tr("The Ossuary", "El Osario"), m => m.area === 3 && !m.elite], [tr("Fungal Deep", "Hondura Fúngica"), m => m.tier === 3 && !m.elite && !m.boss], [tr("Elites", "Élites"), m => m.elite && !m.area], [tr("Bosses", "Jefes"), m => m.boss]];
     const total = Object.keys(MONSTERS).length, seen = Object.keys(MONSTERS).filter(k => meta.kills[k]).length;
     body = `<p>${tr(`${seen} of ${total} creatures recorded.`, `${seen} de ${total} criaturas registradas.`)}</p>` + groups.map(([n, f]) => `<div class="sec">${n}</div><div class="codex">${Object.entries(MONSTERS).filter(([, m]) => f(m)).map(([k, m]) => meta.kills[k]
-      ? `<div>${glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} ${tr("slain", meta.kills[k] === 1 ? "abatido" : "abatidos")} · ${m.txt}</small></span></div>`
+      ? `<div>${MOD() ? `<span class="m-csil">${silSVG(k)}</span>` : glyph(m.g, m.col)}<span>${m.name}<small>${meta.kills[k]} ${tr("slain", meta.kills[k] === 1 ? "abatido" : "abatidos")} · ${m.txt}</small></span></div>`
       : `<div class="unseen"><span class="g">?</span><span>${tr("unknown", "desconocido")}<small>${tr("not yet slain", "aún sin abatir")}</small></span></div>`).join("")}</div>`).join("");
   } else if (codexTab === "relics") {
     const total = Object.keys(RELICS).length, seen = Object.keys(meta.relicsSeen).length;
@@ -2016,7 +2803,7 @@ function codexHTML() {
   return `<div class="sec">${tr("Codex", "Códice")} <span><button data-go="title">← ${tr("back", "volver")}</button></span></div><div class="tabs">${tabs.map(([k, n]) => `<button class="${codexTab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>${body}`;
 }
 function relicHTML() {
-  return `<div class="sec">${tr("Spoils", "Botín")}</div><h2>${tr("Take one relic", "Toma una reliquia")}</h2><div>${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">=</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">${tr("changes how you play", "cambia tu forma de jugar")}</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
+  return `<div class="sec">${tr("Spoils", "Botín")}</div><h2>${tr("Take one relic", "Toma una reliquia")}</h2><div class="${MOD() ? "m-relics" : ""}">${S.relicOpts.map(r => { const n = K(); return `<button class="pick" data-relic="${r}" data-k="${n}"><span class="g" style="color:${RELICS[r].style ? "#c3a8f0" : "#ffad42"}">${MOD() ? ico("relic") : "="}</span><span><b>${n}. ${RELICS[r].name}</b><div class="d">${RELICS[r].txt}</div>${RELICS[r].style ? `<div class="s">${tr("changes how you play", "cambia tu forma de jugar")}</div>` : ""}</span><span></span></button>`; }).join("")}</div>`;
 }
 function cardsHTML() {
   const p = S.cardPick, take = p.mode === "take";
@@ -2025,7 +2812,8 @@ function cardsHTML() {
     <h2>${take ? tr("Add a card to your deck", "Añade una carta a tu mazo") : tr("Burn a card", "Quema una carta")}</h2>
     <p>${take ? tr("Every card you add makes the others come up less often. Skipping is often right.", "Cada carta que añades hace que las demás salgan menos. A menudo conviene no tomar ninguna.") : tr(`Remove one card for good. A thinner deck draws its best cards more often. It can't go below ${MIN_DECK}.`, `Quita una carta para siempre. Un mazo más fino roba sus mejores cartas más a menudo. No puede bajar de ${MIN_DECK}.`)}</p>
     <p>${deckSummary()}</p>
-    <div>${rows.map(([i, c, n]) => { const k = K(); return `<button class="pick" data-card="${i}" data-k="${k}"><span class="g" style="color:var(--flame)">▮</span><span><b>${k}. ${CARDS[c].name}${n > 1 ? ` <span style="color:var(--dim);font-weight:400">×${n}</span>` : ""}</b><div class="d">${CARDS[c].d()}</div></span><span></span></button>`; }).join("")}</div>
+    ${MOD() ? `<div class="m-pickcards">${rows.map(([i, c, n]) => { const [type, icon] = CARD_LOOK[c]; return mCard({ name: CARDS[c].name + (n > 1 ? ` ×${n}` : ""), desc: CARDS[c].d(), type, icon, attrs: `data-card="${i}" data-k="${K()}"` }); }).join("")}</div>` : ""}
+    <div ${MOD() ? "hidden" : ""}>${rows.map(([i, c, n]) => { const k = K(); return `<button class="pick" data-card="${i}" data-k="${k}"><span class="g" style="color:var(--flame)">▮</span><span><b>${k}. ${CARDS[c].name}${n > 1 ? ` <span style="color:var(--dim);font-weight:400">×${n}</span>` : ""}</b><div class="d">${CARDS[c].d()}</div></span><span></span></button>`; }).join("")}</div>
     <button class="ghost-btn" data-card="skip">${take ? tr("Take nothing", "No tomar nada") : tr("Keep every card", "Quedarme con todas")}</button>`;
 }
 function shareText() {
@@ -2056,7 +2844,7 @@ function overHTML() {
 async function shareResult() {
   const t = shareText();
   try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
-  try { await navigator.clipboard.writeText(t); $("tip").textContent = tr("Result copied.", "Resultado copiado."); } catch (e) { $("tip").textContent = tr("Select the text above to copy it.", "Selecciona el texto de arriba para copiarlo."); }
+  try { await navigator.clipboard.writeText(t); showTip(tr("Result copied.", "Resultado copiado.")); } catch (e) { showTip(tr("Select the text above to copy it.", "Selecciona el texto de arriba para copiarlo.")); }
 }
 
 // =====================================================================
@@ -2070,8 +2858,8 @@ function startDaily() {
 function handle(b) {
   if (!b || b.disabled) return;
   const ds = b.dataset;
-  if (ds.tip === "deck:") { $("tip").textContent = `${tr("Deck", "Mazo")}: ${deckSummary()}`; return; }
-  if (ds.tip) { const [kind, id] = ds.tip.split(":"); const d = kind === "item" ? ITEMS[id] : RELICS[id]; $("tip").textContent = `${d.name}: ${d.txt}`; return; }
+  if (ds.tip === "deck:") { showTip(`${tr("Deck", "Mazo")}: ${deckSummary()}`); return; }
+  if (ds.tip) { const [kind, id] = ds.tip.split(":"); const d = kind === "item" ? ITEMS[id] : RELICS[id]; showTip(`${d.name}: ${d.txt}`); return; }
   if (ds.go) {
     if (ds.go === "share") return shareResult();
     if (ds.go === "again") { pendingWild = !!(S && S.wild); pendingSeed = null; screen = S && S.daily ? "title" : "heroes"; pendingAsc = Math.min(pendingAsc, meta.ascMax); return renderOverlay(); }
@@ -2101,33 +2889,41 @@ function handle(b) {
     if (a === "backup") { screen = "backup"; bkOut = ""; bkMsg = ""; return renderOverlay(); }
     if (a === "export") return exportSave();
     if (a === "import") return importSave();
+    if (a === "ui") { meta.ui = MOD() ? "classic" : "modern"; saveMeta(); applySkin(); mLast = null; mSel = null; showTip(""); return render(); }
     if (a === "sound") { meta.sound = !meta.sound; saveMeta(); return renderOverlay(); }
     if (a === "haptics") { meta.haptics = !meta.haptics; saveMeta(); return renderOverlay(); }
     if (a === "lang") { if (S && S.phase !== "over" && store.get(RUN, null)) save(); return setLang(ES ? "en" : "es"); }
   }
   if (!S || S.phase === "over" || screen !== "none") return;
-  $("tip").textContent = "";
+  showTip("");
   if (ds.node) {
     if (reachable().includes(ds.node)) return chooseNode(ds.node);
-    const n = node(ds.node), l = nodeLook(n); $("tip").textContent = `${tr("Floor", "Piso")} ${n.row}: ${l[2]}. ${l[3]}`; return;
+    const n = node(ds.node), l = nodeLook(n); showTip(`${tr("Floor", "Piso")} ${n.row}: ${l[2]}. ${l[3]}`); return;
   }
   if (ds.target !== undefined && S.room && S.room.type === "fight") { S.room.target = +ds.target; return render(); }
   if (!ds.act || S.phase !== "room") return;
   if (S.room.type === "fight") return act(ds.act, ds.arg);
   roomAction(ds.act, ds.arg !== undefined ? +ds.arg : undefined);
 }
-document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id !== "menuBtn") handle(b); });
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) { if (MOD() && mSel && e.target.closest("#mStage")) { mSel = null; mRender(); } return; }
+  if (b.id === "menuBtn") return;
+  if (MOD() && mClick(b)) return;
+  handle(b);
+});
 $("menuBtn").addEventListener("click", () => { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); });
 document.addEventListener("keydown", e => {
   if (e.target && e.target.id === "seedIn" && e.key === "Enter") { e.preventDefault(); return handle($("panel").querySelector('[data-act="t-seedgo"]')); }
   if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
-  const scope = $("overlay").hidden ? $("stage") : $("panel");
-  if (/^[1-9]$/.test(e.key)) { const b = scope.querySelector(`[data-k="${e.key}"]`); if (b) { e.preventDefault(); handle(b); } }
+  const scope = $("overlay").hidden ? (MOD() ? $("mStage") : $("stage")) : $("panel");
+  if (/^[1-9]$/.test(e.key)) { const b = scope.querySelector(`[data-k="${e.key}"]`); if (b) { e.preventDefault(); mSel = null; handle(b); } }
   else if ((e.key === "t" || e.key === "Tab") && $("overlay").hidden && S && S.room && S.room.type === "fight" && S.room.mons.length > 1) { e.preventDefault(); S.room.target = (S.room.target + 1) % S.room.mons.length; render(); }
   else if (e.key === "Escape") { if (S && S.phase !== "over") save(); screen = "title"; renderOverlay(); }
 });
 
 function start(hot) {
+  applySkin();
   if (hot && hot.S && hot.S.v === 3) { S = hot.S; meta = hot.meta || meta; screen = hot.screen || "none"; codexTab = hot.codexTab || codexTab; lastOver = hot.lastOver || null; render(); return; }
   S = store.get(RUN, null);
   if (!S || S.v !== 3) { // a sample dungeon behind the title screen
