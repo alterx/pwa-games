@@ -5,7 +5,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "description": "A guessing game for the car: the passenger holds the phone and gives clues, the driver guesses.",
+  "description": "A guessing game for the car: the passenger holds the phone and gives clues, everyone else guesses.",
   "categories": ["games"],
   "background_color": "#17181c",
   "theme_color": "#17181c",

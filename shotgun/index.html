@@ -45,20 +45,23 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .paint{font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;margin:34px 0 18px;transform:scaleY(1.45);transform-origin:left bottom;color:#ebe7dbdd;line-height:1}
 .note{color:var(--mute);font-size:14px;margin:-8px 0 14px}
 /* plates */
-.riders{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:start}
-.rider{display:grid;gap:10px;justify-items:center}
+.riders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px;align-items:start}
+.rider{position:relative;display:grid;gap:10px;justify-items:center}
+.rm{position:absolute;top:-12px;right:-10px;width:32px;height:32px;border-radius:50%;background:#3a3b3f;border:2px solid #ebe7db88;color:var(--lane);font-size:18px;font-weight:900;line-height:1;display:grid;place-items:center;z-index:1}
+.plate.add{background:none;border:3px dashed #ebe7db66;box-shadow:none;place-content:center;color:var(--lane);font-weight:800;font-size:16px;gap:2px}
+.plate.add b{font-size:30px;line-height:1}
+.plate.add::before,.plate.add::after{display:none}
 .plate{position:relative;width:100%;aspect-ratio:2/1.05;background:linear-gradient(#fbfaf5,#e6e2d6);border-radius:10px;border:3px solid #2a3157;display:grid;grid-template-rows:auto 1fr auto;padding:6px 8px 4px;text-align:center;box-shadow:0 5px 0 #0007}
 .plate::before,.plate::after{content:"";position:absolute;top:8px;width:7px;height:7px;border-radius:50%;background:#9da0a6;box-shadow:inset 0 1px 1px #0008}
 .plate::before{left:10px}.plate::after{right:10px}
 .plate .st{font-size:12px;font-weight:900;color:var(--red);text-transform:uppercase;letter-spacing:.08em}
 .plate input{width:100%;border:0;background:none;text-align:center;font-weight:900;font-size:clamp(19px,6vw,27px);color:#22305e;text-transform:uppercase;text-shadow:0 1px 0 #fff,0 -1px 0 #0003;padding:0;-webkit-user-select:text;user-select:text}
 .plate .tg{font-size:11px;font-style:italic;color:#22305e99}
-.role{font-size:13px;font-weight:800;padding:3px 9px;border-radius:5px;text-transform:uppercase;letter-spacing:.04em}
-.role.clue{background:var(--yel);color:var(--ink)}.role.guess{background:#ebe7db22;color:var(--lane)}
+.role{font-size:13px;font-weight:800;padding:6px 10px;min-height:32px;border-radius:5px;text-transform:uppercase;letter-spacing:.04em}
+.role.lead{background:var(--yel);color:var(--ink)}.role.side{background:#ebe7db22;color:var(--lane)}
 .odo{display:flex;gap:2px;padding:4px;background:#0d0d0e;border-radius:6px;box-shadow:inset 0 2px 4px #000,0 1px 0 #ffffff1a;font:700 22px/1 "Overpass Mono",monospace}
 .odo span{width:20px;padding:5px 0 3px;text-align:center;background:linear-gradient(#1a1a1c,#2e2e31 50%,#1a1a1c);color:#f1efe8;border-radius:2px}
 .odo span:last-child{background:linear-gradient(#ddd,#fff 50%,#ddd);color:#111}
-.swap{width:44px;height:44px;margin-top:28px;border-radius:50%;background:#ebe7db1a;border:2px solid #ebe7db55;display:grid;place-items:center}
 .reset{display:block;margin:14px auto 0;color:var(--mute);text-decoration:underline;font-size:14px;min-height:44px}
 /* who holds the phone: blue service signs */
 .modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -125,6 +128,11 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .acts small{font-size:13px;font-weight:700;text-transform:none;opacity:.85}
 .acts .sg:active{transform:translateY(3px);box-shadow:0 2px 0 #0006}
 .fh .acts{display:none}
+/* 3+ riders, passenger mode: one green button per guesser instead of "Got it" */
+.who{display:none;gap:8px}
+.multi #bGot{display:none}.multi .who{display:grid;grid-auto-rows:minmax(48px,1fr)}
+.multi .acts{height:auto;min-height:min(28vh,180px)}
+.who .sg{font-size:clamp(13px,3.8vw,20px);border-radius:12px;outline-offset:-6px;padding:4px 6px;overflow-wrap:anywhere}
 .fh .sign{min-height:62vh}.fh .post{width:100%;max-width:none}
 .fh .sign .w{font-size:clamp(48px,19vmin,150px)}
 .tap{position:absolute;inset:0;display:none;grid-template-columns:1fr 1fr}
@@ -204,10 +212,12 @@ button{cursor:pointer;border:0;background:none;padding:0}
   #play.on:not(.fh){display:grid;grid-template:auto minmax(0,1fr)/minmax(96px,1fr) minmax(0,3.2fr) minmax(96px,1fr);column-gap:14px}
   #play .top{grid-column:1/-1}
   #play:not(.fh) .acts{display:contents}
+  #play.multi.on:not(.fh){grid-template-columns:minmax(96px,1fr) minmax(0,2.6fr) minmax(150px,1.5fr)}
+  #who{grid-row:2;grid-column:3;margin:10px 0 14px}.who .sg{font-size:clamp(14px,2.2vw,19px)}
+  .riders{grid-template-columns:repeat(4,minmax(0,1fr))}
   #bPass,#bGot{grid-row:2;margin:10px 0 14px;font-size:clamp(16px,2.6vw,24px);padding:0 6px}#bPass{grid-column:1}#bGot{grid-column:3}
   #play:not(.fh) .stage{grid-row:2;grid-column:2;padding:8px 0}
   .sign{min-height:min(200px,52vh);padding:18px 16px;outline-offset:-11px}
-  .sign .w{font-size:clamp(30px,min(7vw,15vh),72px)}
   .fh .sign{min-height:66vh}
   /* ready: a sideways signal, button below */
   .center{gap:10px;padding:4px}
@@ -243,11 +253,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 
   <section class="step" data-step="1">
   <h2 class="paint" data-t="riders">Riders</h2>
-  <div class="riders">
-    <div class="rider"><label class="plate"><span class="st" data-t="seat1">Rider one</span><input id="p0" maxlength="10" data-a="seat1" autocomplete="off"><span class="tg" data-t="tap">tap to rename</span></label><span class="role" id="r0"></span><div class="odo" id="s0"></div></div>
-    <button class="swap" id="swap" data-a="swap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ebe7db" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
-    <div class="rider"><label class="plate"><span class="st" data-t="seat2">Rider two</span><input id="p1" maxlength="10" data-a="seat2" autocomplete="off"><span class="tg" data-t="tap">tap to rename</span></label><span class="role" id="r1"></span><div class="odo" id="s1"></div></div>
-  </div>
+  <p class="note" data-t="ridersNote">Tap a tag to choose who's up first.</p>
+  <div class="riders" id="riders"></div>
   <button class="reset" id="resetScores" data-t="reset">Reset the odometers</button>
 
   <p class="hint" id="installHint" data-t="install"></p>
@@ -303,7 +310,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
     <div class="post" id="post"><div class="plaque sg yel" id="deckName"></div><div class="sign sg yel" id="sign"><div class="w" id="word"></div></div></div>
     <div class="tap"><button data-a="pass" data-v="0"></button><button data-a="got" data-v="1"></button></div>
   </div>
-  <div class="acts"><button class="sg redd" id="bPass"><span data-t="pass">Pass</span><small data-t="swipeL">or swipe ←</small></button><button class="sg grn" id="bGot"><span data-t="got">Got it</span><small data-t="swipeR">or swipe →</small></button></div>
+  <div class="acts"><button class="sg redd" id="bPass"><span data-t="pass">Pass</span><small data-t="swipeL">or swipe ←</small></button><button class="sg grn" id="bGot"><span data-t="got">Got it</span><small data-t="swipeR">or swipe →</small></button><div class="who" id="who"></div></div>
   <div class="flash" id="flash"></div>
 </section>
 
@@ -355,8 +362,8 @@ function detectLang(){
 }
 let lang=detectLang();
 const STR={
-en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',seat1:'Rider one',seat2:'Rider two',tap:'tap to rename',swap:'Swap who gives clues',reset:'Reset the odometers',
-  holds:'Who holds the phone',passT:'Passenger',passD:'Reads and gives clues. The driver guesses.',foreT:'Forehead',foreD:'The classic: the guesser wears it.',
+en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',ridersNote:'Tap a tag to choose who goes first.',seat:i=>'Rider '+['one','two','three','four','five','six','seven','eight'][i],tap:'tap to rename',addRider:'Add rider',rmRider:n=>`Remove ${n}`,upA:n=>`${n} goes first`,wears:'Wears it',all:'EVERYONE',reset:'Reset the odometers',
+  holds:'Who holds the phone',passT:'Passenger',passD:'Reads and gives clues. Everyone else guesses, driver included.',foreT:'Forehead',foreD:'The classic: one rider wears it, the rest shout clues.',
   route:'Pick your route',mix:'Pick one or several.',st1:'Riders',st2:'The phone',st3:'Route',nextStep:'Next',nextS:['','Who holds the phone?','Pick your route'],length:'Round length',secs:'Seconds per round.',dash:'Dashboard',sound:'Sound',voice:'Voice',buzz:'Buzz',flip:'Flip tilt',
   dashNote:'Sound beeps on every answer and the last five seconds. Voice says “Go” and reads out the score, so the driver never has to look. Buzz vibrates on Android.',
   flipNote:' Flip tilt swaps up and down if they feel backwards.',
@@ -365,16 +372,16 @@ en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Rid
   restT:'Rest area',restD:'Word hidden, clock stopped.',resumeB:'Back on the road',resumeS:'Resume the round',endNow:'End round now',
   rTag:'FUEL · SNACKS · GUESSES',total:'TOTAL',rFoot:'TAP A LINE TO FIX A MISTAKE<br>THANK YOU · DRIVE SAFE',toHome:'Back to menu',
   edP:'One word or phrase per line. Inside jokes welcome.',edName:'Deck name, e.g. Our trips',edWords:"Tapas\nGrandma's lasagna\nThat hotel in Lisbon",edDel:'Delete',edCancel:'Cancel',edSave:'Save deck',edNew:'Make your own sign',edEdit:'Edit your sign',
-  defName:i=>'Rider '+i,clue:'Gives clues',guess:'Guesses',goB:'Hit the road',goS:(g,q)=>`${g} gives clues · ${q} guesses`,noRoute:'No route yet',noRouteS:'Pick at least one deck',
+  defName:i=>'Rider '+i,clue:'Gives clues',guess:'Guesses',goB:'Hit the road',goG:(g,q)=>`${g} gives clues · ${q||'everyone else'} guesses`,goF:(w,c)=>`${w} wears it · ${c||'everyone else'} gives clues`,noRoute:'No route yet',noRouteS:'Pick at least one deck',
   onRoute:'● On route',nWords:n=>`${n} words`,ownSign:'+ Your own',ownT:'Cardboard sign',ownS:'Write your words',limit:'Speed<br>limit',secsA:t=>`${t} seconds`,
   resetT:o=>`Odometers reset (were ${o})`,holdTip:'Press and hold a cardboard sign later to edit it',needWords:'Give it a name and at least 3 words',saved:(n,c)=>`Saved “${n}” · ${c} words`,deleted:n=>`Deleted “${n}”`,
   noMotion:'No motion access: tap left/right instead',noTilt:'Tilt unavailable here: tap left/right instead',
-  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> gives clues</h3><p><span class="hl">${q}</span> guesses with eyes on the road.</p><p>Green or → when they get it · Red or ← to pass</p>`,
-  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> wears the phone</h3><p><span class="hl">${g}</span> gives the clues.</p><p>Tilt down when you get it · up to pass</p>`,
+  readyGiver:(g,q)=>q?`<h3><span class="hl">${g}</span> gives clues</h3><p><span class="hl">${q}</span> guesses with eyes on the road.</p><p>Green or → when they get it · Red or ← to pass</p>`:`<h3><span class="hl">${g}</span> gives clues</h3><p>Everyone else shouts guesses. Driver: eyes on the road.</p><p>Tap who got it · Red or ← to pass</p>`,
+  readyFore:(w,c)=>`<h3><span class="hl">${w}</span> wears the phone</h3><p>${c?`<span class="hl">${c}</span> gives the clues.`:'Everyone else shouts clues.'}</p><p>Tilt down when you get it · up to pass</p>`,
   count:['Ready','Set','Go!'],sayGo:'Go!',sayEnd:n=>`Time! ${n} ${n===1?'word':'words'}.`,voiceLang:'en-US',locale:'en-US',
   round:'ROUND',clues:'CLUES',guesses:'GUESSES',words:'WORDS',pointsTo:(n,q)=>`${n===1?'POINT':'POINTS'} TO ${q}`,buzzer:'on screen at the buzzer',none:'NO WORDS THIS ROUND',next:'Next round'},
-es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',seat1:'Asiento uno',seat2:'Asiento dos',tap:'toca para cambiar',swap:'Cambiar quién da pistas',reset:'Reiniciar los odómetros',
-  holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee y da pistas. Quien maneja adivina.',foreT:'Frente',foreD:'El clásico: en la frente de quien adivina.',
+es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',ridersNote:'Toca una etiqueta para elegir quién empieza.',seat:i=>'Asiento '+['uno','dos','tres','cuatro','cinco','seis','siete','ocho'][i],tap:'toca para cambiar',addRider:'Agregar jugador',rmRider:n=>`Quitar a ${n}`,upA:n=>`Empieza ${n}`,wears:'En la frente',all:'TODOS',reset:'Reiniciar los odómetros',
+  holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee y da pistas. Los demás adivinan, incluso quien maneja.',foreT:'Frente',foreD:'El clásico: uno se lo pone en la frente y los demás gritan pistas.',
   route:'Elige tu ruta',mix:'Uno o varios.',st1:'Jugadores',st2:'El cel',st3:'Ruta',nextStep:'Siguiente',nextS:['','¿Quién lleva el cel?','Elige tu ruta'],length:'Duración',secs:'Segundos por ronda.',dash:'Tablero',sound:'Sonido',voice:'Voz',buzz:'Vibrar',flip:'Invertir',
   dashNote:'Sonido: pitidos en cada respuesta y en los últimos cinco segundos. Voz: dice “¡Ya!” y lee el puntaje, para que quien maneja nunca tenga que mirar. Vibrar funciona en Android.',
   flipNote:' Invertir cambia arriba y abajo si se sienten al revés.',
@@ -383,12 +390,12 @@ es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'J
   restT:'Área de descanso',restD:'Palabra oculta, reloj detenido.',resumeB:'De vuelta al camino',resumeS:'Seguir con la ronda',endNow:'Terminar la ronda',
   rTag:'GASOLINA · SNACKS · ADIVINANZAS',total:'TOTAL',rFoot:'TOCA UNA LÍNEA PARA CORREGIR<br>GRACIAS · MANEJE CON CUIDADO',toHome:'Volver al menú',
   edP:'Una palabra o frase por línea. Se valen chistes internos.',edName:'Nombre del mazo, p. ej. Nuestros viajes',edWords:'Gallo pinto\nLa lasaña de la abuela\nAquel hotel en Lisboa',edDel:'Borrar',edCancel:'Cancelar',edSave:'Guardar mazo',edNew:'Haz tu propio cartel',edEdit:'Edita tu cartel',
-  defName:i=>'Asiento '+i,clue:'Da pistas',guess:'Adivina',goB:'¡Arrancamos!',goS:(g,q)=>`${g} da pistas · ${q} adivina`,noRoute:'Sin ruta',noRouteS:'Elige al menos un mazo',
+  defName:i=>'Asiento '+i,clue:'Da pistas',guess:'Adivina',goB:'¡Arrancamos!',goG:(g,q)=>`${g} da pistas · ${q?q+' adivina':'los demás adivinan'}`,goF:(w,c)=>`${w} en la frente · ${c?c+' da pistas':'los demás dan pistas'}`,noRoute:'Sin ruta',noRouteS:'Elige al menos un mazo',
   onRoute:'● En ruta',nWords:n=>`${n} palabras`,ownSign:'+ El tuyo',ownT:'Cartel de cartón',ownS:'Escribe tus palabras',limit:'Velocidad<br>máxima',secsA:t=>`${t} segundos`,
   resetT:o=>`Odómetros reiniciados (estaban ${o})`,holdTip:'Mantén presionado un cartel de cartón para editarlo',needWords:'Ponle nombre y al menos 3 palabras',saved:(n,c)=>`Guardado “${n}” · ${c} palabras`,deleted:n=>`Borrado “${n}”`,
   noMotion:'Sin acceso al movimiento: toca izquierda/derecha',noTilt:'Inclinación no disponible: toca izquierda/derecha',
-  readyGiver:(g,q)=>`<h3><span class="hl">${g}</span> da pistas</h3><p><span class="hl">${q}</span> adivina sin quitar los ojos de la carretera.</p><p>Verde o → si acierta · Rojo o ← para pasar</p>`,
-  readyFore:(g,q)=>`<h3><span class="hl">${q}</span> se lo pone en la frente</h3><p><span class="hl">${g}</span> da las pistas.</p><p>Inclina abajo si aciertas · arriba para pasar</p>`,
+  readyGiver:(g,q)=>q?`<h3><span class="hl">${g}</span> da pistas</h3><p><span class="hl">${q}</span> adivina sin quitar los ojos de la carretera.</p><p>Verde o → si acierta · Rojo o ← para pasar</p>`:`<h3><span class="hl">${g}</span> da pistas</h3><p>Los demás gritan sus respuestas. Quien maneja: ojos en la carretera.</p><p>Toca quién acertó · Rojo o ← para pasar</p>`,
+  readyFore:(w,c)=>`<h3><span class="hl">${w}</span> se lo pone en la frente</h3><p>${c?`<span class="hl">${c}</span> da las pistas.`:'Los demás gritan pistas.'}</p><p>Inclina abajo si aciertas · arriba para pasar</p>`,
   count:['Preparados','Listos','¡Ya!'],sayGo:'¡Ya!',sayEnd:n=>`¡Tiempo! ${n} ${n===1?'palabra':'palabras'}.`,voiceLang:'es-MX',locale:'es-419',
   round:'RONDA',clues:'PISTAS',guesses:'ADIVINA',words:'PALABRAS',pointsTo:(n,q)=>`${n===1?'PUNTO':'PUNTOS'} PARA ${q}`,buzzer:'en pantalla al final',none:'SIN PALABRAS EN ESTA RONDA',next:'Siguiente ronda'}
 };
@@ -411,15 +418,22 @@ function applyLang(){
 }
 
 /* ---------- state ---------- */
-let S={p:[{n:'',s:0},{n:'',s:0}],giver:0,mode:'giver',decks:['animals','food','road'],time:60,sound:true,voice:true,vib:true,flip:false,custom:[],used:{},rounds:0};
+const MAXP=8;
+let S={p:[{n:'',s:0},{n:'',s:0}],turn:0,mode:'giver',decks:['animals','food','road'],time:60,sound:true,voice:true,vib:true,flip:false,custom:[],used:{},rounds:0};
 try{const v=JSON.parse(localStorage.getItem('shotgun.v1')||'null');if(v)S={...S,...v}}catch(e){}
-S.p.forEach(p=>{if(/^(Rider|Player) [12]$/.test(p.n))p.n=''});
+S.p.forEach(p=>{if(/^(Rider|Player) \d$/.test(p.n))p.n=''});
+if(S.turn==null){S.turn=S.mode==='forehead'?1-(S.giver||0):(S.giver||0);delete S.giver}
+if(!(S.turn>=0&&S.turn<S.p.length))S.turn=0;
 const save=()=>{try{localStorage.setItem('shotgun.v1',JSON.stringify(S))}catch(e){}};
 const allDecks=()=>[...Object.entries(DECKS()).map(([id,[n,w]])=>({id,n,w:w.split('|')})),...S.custom.map(c=>({id:c.id,n:c.n,w:c.w,c:1}))];
 const usedKey=d=>d.c?d.id:lang+':'+d.id;
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
 const odo=n=>String(Math.min(9999,n)).padStart(4,'0').split('').map(d=>`<span>${d}</span>`).join('');
 const nm=i=>S.p[i].n||L().defName(i+1);
+/* the round's cast: who is on the spot, and everyone else */
+const others=t=>S.p.map((_,i)=>i).filter(i=>i!==t);
+const multi=()=>S.p.length>2;
+const castLine=t=>{const T=L(),o=multi()?null:nm(others(t)[0]);return S.mode==='giver'?T.goG(nm(t),o):T.goF(nm(t),o)};
 function signHTML(d){
   if(d.c)return `<div class="sg board">${esc(d.n)}</div>`;
   const s=SIGNS[lang][d.id]||{k:'wht',m:d.n};
@@ -436,18 +450,22 @@ function setStep(n){
   document.querySelectorAll('#steps button').forEach(b=>{const k=+b.dataset.s;b.classList.toggle('done',k<step);if(k===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
   roles();scrollTo(0,0);
 }
-function roles(){
+function renderRiders(){
   const T=L();
-  [0,1].forEach(i=>{const r=$('r'+i),c=i===S.giver;r.className='role '+(c?'clue':'guess');r.textContent=c?T.clue:T.guess});
+  $('riders').innerHTML=S.p.map((p,i)=>`<div class="rider">${multi()?`<button class="rm" data-rm="${i}" aria-label="${esc(T.rmRider(nm(i)))}">×</button>`:''}<label class="plate"><span class="st">${T.seat(i)}</span><input data-i="${i}" maxlength="10" autocomplete="off" aria-label="${T.seat(i)}" placeholder="${esc(T.defName(i+1))}" value="${esc(p.n)}"><span class="tg">${T.tap}</span></label><button class="role" data-up="${i}"></button><div class="odo">${odo(p.s)}</div></div>`).join('')
+    +(S.p.length<MAXP?`<div class="rider"><button class="plate add" id="addRider"><b>+</b>${T.addRider}</button></div>`:'');
+}
+function roles(){
+  const T=L(),fh=S.mode==='forehead';
+  document.querySelectorAll('[data-up]').forEach(r=>{const i=+r.dataset.up,up=i===S.turn;r.className='role '+(up?'lead':'side');r.textContent=up?(fh?T.wears:T.clue):(fh?T.clue:T.guess);r.setAttribute('aria-label',T.upA(nm(i)));r.setAttribute('aria-pressed',up)});
   if(step<3){$('go').disabled=false;$('go').innerHTML=`<b>${T.nextStep}</b><small>${T.nextS[step]}</small>${ARROW}`;return}
   $('go').disabled=!S.decks.length;
-  $('go').innerHTML=S.decks.length?`<b>${T.goB}</b><small>${esc(T.goS(nm(S.giver),nm(1-S.giver)))}</small>${ARROW}`:`<b>${T.noRoute}</b><small>${T.noRouteS}</small>`;
+  $('go').innerHTML=S.decks.length?`<b>${T.goB}</b><small>${esc(castLine(S.turn))}</small>${ARROW}`:`<b>${T.noRoute}</b><small>${T.noRouteS}</small>`;
 }
 function renderHome(){
   const T=L();
   S.decks=S.decks.filter(id=>allDecks().some(d=>d.id===id));
-  [0,1].forEach(i=>{$('p'+i).value=S.p[i].n;$('p'+i).placeholder=T.defName(i+1);$('s'+i).innerHTML=odo(S.p[i].s)});
-  roles();
+  renderRiders();roles();
   document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
   $('decks').innerHTML=allDecks().map(d=>{const on=S.decks.includes(d.id);return `<button class="deck" data-id="${esc(d.id)}" aria-pressed="${on}"><div class="sgw">${signHTML(d)}</div><span class="dl">${esc(d.n)}<em>${on?T.onRoute:T.nWords(d.w.length)}</em></span></button>`}).join('')
     +`<button class="deck" id="addDeck"><div class="sgw"><div class="sg board new">${T.ownSign}</div></div><span class="dl">${T.ownT}<em>${T.ownS}</em></span></button>`;
@@ -459,9 +477,12 @@ function renderHome(){
 function setLang(v){if(v!=='es'&&v!=='en')return;lang=v;try{localStorage.setItem(LANG_KEY,v)}catch(e){}applyLang();renderHome()}
 document.querySelector('.langsw').onclick=e=>{const b=e.target.closest('[data-lang]');if(b)setLang(b.dataset.lang)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!(R&&R.live)){const v=detectLang();if(v!==lang){lang=v;applyLang();renderHome()}}});
-[0,1].forEach(i=>$('p'+i).addEventListener('input',e=>{S.p[i].n=e.target.value.trim();save();roles()}));
-$('swap').onclick=()=>{S.giver=1-S.giver;save();roles()};
-$('resetScores').onclick=()=>{if(S.p[0].s||S.p[1].s){const old=S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.rounds=0;save();renderHome();toast(L().resetT(old.join('–')))}};
+$('riders').addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;S.p[i].n=e.target.value.trim();save();roles()});
+$('riders').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='addRider'){if(S.p.length>=MAXP)return;S.p.push({n:'',s:0});save();renderRiders();roles();const ins=document.querySelectorAll('#riders input');ins[ins.length-1].focus();return}
+  if(b.dataset.rm!=null){const i=+b.dataset.rm;if(S.p.length<=2)return;S.p.splice(i,1);if(S.turn>i||S.turn>=S.p.length)S.turn=Math.max(0,S.turn-1);save();renderRiders();roles();return}
+  if(b.dataset.up!=null){S.turn=+b.dataset.up;save();roles()}};
+$('resetScores').onclick=()=>{if(S.p.some(p=>p.s)){const old=S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.rounds=0;save();renderHome();toast(L().resetT(old.join('–')))}};
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();renderHome();clearTimeout(setStep.h);setStep.h=setTimeout(()=>{if(step===2)setStep(3)},350)});
 $('steps').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setStep(+b.dataset.s)};
 $('times').onclick=e=>{const b=e.target.closest('button');if(b){S.time=+b.dataset.t2;save();renderHome()}};
@@ -514,8 +535,8 @@ function buildQueue(){
 const lights=n=>['r','a','g'].forEach((c,i)=>document.querySelector('#tl .'+c).classList.toggle('on',i===n));
 $('go').onclick=()=>{if(step<3)return setStep(step+1);ready()};
 function ready(){audio();const T=L();
-  const g=esc(nm(S.giver)),q=esc(nm(1-S.giver));
-  $('readyBody').innerHTML=S.mode==='giver'?T.readyGiver(g,q):T.readyFore(g,q);
+  const t=esc(nm(S.turn)),o=multi()?null:esc(nm(others(S.turn)[0]));
+  $('readyBody').innerHTML=S.mode==='giver'?T.readyGiver(t,o):T.readyFore(t,o);
   lights(-1);$('readyGo').disabled=false;show('ready');
 }
 $('readyBack').onclick=()=>{clearInterval(cdTimer);show(null)};
@@ -530,23 +551,36 @@ $('readyGo').onclick=async()=>{audio();const T=L();
   cdTimer=setInterval(()=>{n++;if(n<3)step();else{clearInterval(cdTimer);start()}},800);
 };
 function start(){
-  R={q:buildQueue(),res:[],left:S.time*1000,last:performance.now(),live:true,paused:false,lastSec:S.time,lock:0,armed:false,no:(S.rounds||0)+1,giver:S.giver,at:new Date()};
-  $('play').classList.toggle('fh',S.mode==='forehead');
+  R={q:buildQueue(),res:[],left:S.time*1000,last:performance.now(),live:true,paused:false,lastSec:S.time,lock:0,armed:false,no:(S.rounds||0)+1,turn:S.turn,mode:S.mode,at:new Date()};
+  /* who scores a word: the wearer in forehead mode, the only guesser with two riders, else whoever the giver taps */
+  R.pick=S.mode==='giver'&&multi();R.guessers=others(S.turn);R.scorer=S.mode==='forehead'?S.turn:R.guessers[0];
+  $('play').classList.toggle('fh',S.mode==='forehead');$('play').classList.toggle('multi',R.pick);
+  const gs=R.guessers;$('who').style.gridTemplateColumns=`repeat(${gs.length>3?2:1},minmax(0,1fr))`;
+  $('who').innerHTML=R.pick?gs.map((i,k)=>`<button class="sg grn" data-by="${i}">${esc(nm(i))}</button>`).join(''):'';
   $('cnt').textContent='0';show('play');say(L().sayGo);buzz(60);nextWord();loop();
   if(S.mode==='forehead')window.addEventListener('devicemotion',onMotion);
 }
 function nextWord(){
   if(!R.q.length)R.q=buildQueue().filter(x=>!R.res.some(r=>r.w===x.w));
   if(!R.q.length)return end();
-  R.cur=R.q.shift();const W=Math.max(6,...R.cur.w.split(' ').map(x=>x.length));
-  $('word').textContent=R.cur.w;$('word').style.fontSize=`min(${S.mode==='forehead'?'20vmin':'15vw'}, ${(120/W).toFixed(1)}vw, 120px)`;
+  R.cur=R.q.shift();fitWord(R.cur.w);
   $('deckName').textContent=R.cur.d;
   $('sign').className='sign sg yel';$('post').className='post';
 }
-function mark(ok){
+/* largest size, capped by the screen, at which the longest word fits the sign without breaking mid-word */
+function fitWord(t){
+  const el=$('word'),fh=S.mode==='forehead';el.textContent=t;
+  let f=Math.min(120,fh?Math.min(innerWidth,innerHeight)*.2:Math.min(innerWidth*.15,innerHeight*.18));
+  el.style.overflowWrap='normal';el.style.fontSize=f+'px';
+  while(f>22&&el.scrollWidth>el.clientWidth+1){f-=2;el.style.fontSize=f+'px'}
+  el.style.overflowWrap='';
+}
+addEventListener('resize',()=>{if(R&&R.live&&R.cur)fitWord(R.cur.w)});
+function mark(ok,by){
   if(!R||!R.live||R.paused||performance.now()<R.lock)return;
+  if(ok&&by==null){if(R.pick)return;by=R.scorer}
   R.lock=performance.now()+(S.mode==='forehead'?700:280);
-  R.res.push({w:R.cur.w,k:R.cur.k,ok});
+  R.res.push(ok?{w:R.cur.w,k:R.cur.k,ok,by}:{w:R.cur.w,k:R.cur.k,ok});
   (S.used[R.cur.k]=S.used[R.cur.k]||[]).push(R.cur.w);
   ok?sfx.ok():sfx.no();buzz(ok?40:[30,40,30]);
   $('cnt').textContent=R.res.filter(r=>r.ok).length;
@@ -576,14 +610,15 @@ function pause(){if(!R||!R.live)return;R.paused=true;$('paused').classList.add('
 $('pause').onclick=pause;
 $('resume').onclick=()=>{R.paused=false;R.last=performance.now();R.armed=false;$('paused').classList.remove('on')};
 $('endNow').onclick=()=>{$('paused').classList.remove('on');end()};
-$('bGot').onclick=()=>mark(true);$('bPass').onclick=()=>mark(false);
+$('bGot').onclick=()=>mark(true);
+$('who').onclick=e=>{const b=e.target.closest('[data-by]');if(b)mark(true,+b.dataset.by)};$('bPass').onclick=()=>mark(false);
 document.querySelector('.tap').onclick=e=>{const b=e.target.closest('button');if(b)mark(b.dataset.v==='1')};
 let sx=null,sy=0;
 $('stage').addEventListener('pointerdown',e=>{if(S.mode==='giver'){sx=e.clientX;sy=e.clientY}});
 $('stage').addEventListener('pointermove',e=>{if(sx==null)return;const dx=e.clientX-sx;$('post').style.transform=`translateX(${dx*.5}px) rotate(${dx/40}deg)`});
-$('stage').addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;$('post').style.transform='';if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy))mark(dx>0)});
+$('stage').addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;$('post').style.transform='';if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy))mark(dx>0)});/* with 3+ riders a right swipe can't tell who got it, so mark() ignores it */
 $('stage').addEventListener('pointercancel',()=>{sx=null;$('post').style.transform=''});
-document.addEventListener('keydown',e=>{if(!R||!R.live)return;if(e.key==='ArrowRight'||e.key===' ')mark(true);if(e.key==='ArrowLeft')mark(false);if(e.key==='Escape')pause()});
+document.addEventListener('keydown',e=>{if(!R||!R.live)return;if(R.pick&&/^[1-8]$/.test(e.key)&&R.guessers[e.key-1]!=null)mark(true,R.guessers[e.key-1]);if(e.key==='ArrowRight'||e.key===' ')mark(true);if(e.key==='ArrowLeft')mark(false);if(e.key==='Escape')pause()});
 
 function end(){
   if(!R||!R.live)return;R.live=false;window.removeEventListener('devicemotion',onMotion);
@@ -596,16 +631,21 @@ function end(){
   setTimeout(()=>say(L().sayEnd(n)),700);
 }
 function renderResults(){
-  const T=L(),n=R.res.filter(r=>r.ok).length,g=nm(R.giver),q=nm(1-R.giver);
+  const T=L(),n=R.res.filter(r=>r.ok).length,up=nm(R.turn).toUpperCase(),rest=R.guessers.length>1?T.all:nm(R.guessers[0]).toUpperCase();
+  const [g,q]=R.mode==='giver'?[up,rest]:[rest,up];
+  const pts=R.guessers.concat(R.mode==='forehead'?[R.turn]:[]).map(i=>[i,R.res.filter(r=>r.ok&&r.by===i).length]).filter(([,k])=>k).sort((a,b)=>b[1]-a[1]);
   const d=R.at,ds=d.toLocaleDateString(T.locale,{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString(T.locale,{hour:'2-digit',minute:'2-digit'});
-  $('rMeta').innerHTML=`<div class="total" style="font-size:15px"><span>${T.round} ${String(R.no).padStart(3,'0')}</span><span style="font-size:15px">${esc(ds)}</span></div>${T.clues} ${esc(g.toUpperCase())}<br>${T.guesses} ${esc(q.toUpperCase())}<br>${S.time}s · ${R.res.length} ${T.words}`;
+  $('rMeta').innerHTML=`<div class="total" style="font-size:15px"><span>${T.round} ${String(R.no).padStart(3,'0')}</span><span style="font-size:15px">${esc(ds)}</span></div>${T.clues} ${esc(g)}<br>${T.guesses} ${esc(q)}<br>${S.time}s · ${R.res.length} ${T.words}`;
   $('rScore').textContent=n;
-  $('rTitle').textContent=T.pointsTo(n,q.toUpperCase());
-  $('rList').innerHTML=R.res.map((r,i)=>`<button class="ln${r.ok?'':' x'}" data-i="${i}"><span class="m">${r.ok?'✓':'✕'}</span><span class="n">${esc(r.w)}${r.last?`<small>${T.buzzer}</small>`:''}</span><span class="dots"></span><span class="v">${r.ok?1:0}</span></button>`).join('')||`<div class="c">${T.none}</div>`;
-  $('nextRound').innerHTML=`<b>${T.next}</b><small>${esc(T.goS(q,g))}</small>${ARROW}`;
+  $('rTitle').innerHTML=R.pick?pts.map(([i,k])=>esc(T.pointsTo(k,nm(i).toUpperCase())).replace(/^/,k+' ')).join('<br>'):esc(T.pointsTo(n,nm(R.scorer).toUpperCase()));
+  $('rList').innerHTML=R.res.map((r,i)=>`<button class="ln${r.ok?'':' x'}" data-i="${i}"><span class="m">${r.ok?'✓':'✕'}</span><span class="n">${esc(r.w)}${r.last?`<small>${T.buzzer}</small>`:''}</span><span class="dots"></span><span class="v">${r.ok?(R.pick?esc(nm(r.by).toUpperCase()):1):0}</span></button>`).join('')||`<div class="c">${T.none}</div>`;
+  $('nextRound').innerHTML=`<b>${T.next}</b><small>${esc(castLine((R.turn+1)%S.p.length))}</small>${ARROW}`;
 }
-$('rList').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=R.res[b.dataset.i];r.ok=!r.ok;renderResults()};
-function commit(){if(!R||R.done)return;R.done=1;S.p[1-R.giver].s+=R.res.filter(r=>r.ok).length;S.rounds=(S.rounds||0)+1;S.giver=1-R.giver;save()}
+$('rList').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=R.res[b.dataset.i];
+  /* fixing a line: toggle with one scorer; with several, cycle missed → each guesser → missed */
+  if(!R.pick){r.ok=!r.ok;r.by=r.ok?R.scorer:undefined}else{const k=r.ok?R.guessers.indexOf(r.by)+1:0;if(k<R.guessers.length){r.ok=true;r.by=R.guessers[k]}else{r.ok=false;delete r.by}}
+  renderResults()};
+function commit(){if(!R||R.done)return;R.done=1;R.res.forEach(r=>{if(r.ok&&S.p[r.by])S.p[r.by].s++});S.rounds=(S.rounds||0)+1;S.turn=(R.turn+1)%S.p.length;save()}
 $('nextRound').onclick=()=>{commit();renderHome();ready()};
 $('toHome').onclick=()=>{commit();show(null);renderHome();setStep(1)};
 
