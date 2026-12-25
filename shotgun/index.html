@@ -66,6 +66,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .teamsw button{flex:1;min-height:44px;border-radius:8px;background:#ebe7db14;border:2px solid #ebe7db40;font-weight:800;text-transform:uppercase;font-size:14px;letter-spacing:.03em}
 .teamsw button[aria-pressed=true]{background:var(--yel);color:var(--ink);border-color:var(--yel)}
 .teamsw button:disabled{opacity:.4}
+.shuf{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px auto 0;padding:10px 18px;min-height:48px;border-radius:10px;background:#ebe7db14;border:2px dashed #ebe7db66;font-weight:800;font-size:15px;text-transform:uppercase;letter-spacing:.03em}
+.shuf svg{width:26px;height:26px;flex:none}
 .tboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 24px}
 .tb{display:grid;justify-items:center;gap:8px;padding:12px 8px 14px;border-radius:10px;font-size:16px}
 .tchip{font-size:13px;font-weight:900;padding:6px 12px;min-height:36px;border-radius:5px;text-transform:uppercase;letter-spacing:.04em;box-shadow:0 3px 0 #0007}
@@ -188,7 +190,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .btn{padding:12px 16px;border-radius:10px;font-weight:800;min-height:44px;background:#fffdf6aa;color:#1b1b1b}
 .btn.pri{background:#1b1b1b;color:#f6c418}
 .btn.del{color:var(--red);background:none}
-.toast{position:fixed;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);background:var(--yel);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20;max-width:90vw;box-shadow:0 4px 0 #0006}
+.toast{white-space:pre-line;text-align:center;position:fixed;left:50%;bottom:calc(120px + var(--sb));transform:translateX(-50%);background:var(--yel);color:var(--ink);padding:10px 16px;border-radius:8px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20;max-width:90vw;box-shadow:0 4px 0 #0006}
 .toast.on{opacity:1}
 .langsw{display:flex;justify-content:flex-start;gap:6px;height:30px;margin-bottom:12px}
 .langsw button{padding:4px 10px;border-radius:5px;background:#f4f2ea;color:#22305e;font-weight:900;font-size:13px;letter-spacing:.06em;opacity:.4;min-width:44px}
@@ -265,6 +267,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
   <div class="teamsw" id="teamsw" role="group"><button type="button" data-tm="0" data-t="solo">Every rider</button><button type="button" data-tm="1" data-t="teamsB">Teams</button></div>
   <div class="tboard" id="tboard"></div>
   <div class="riders" id="riders"></div>
+  <button class="shuf" id="shuffleTeams"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="2" width="22" height="22" rx="5" fill="#f4f2ea"/><g fill="#141414"><circle cx="8" cy="8" r="2.2"/><circle cx="18" cy="8" r="2.2"/><circle cx="13" cy="13" r="2.2"/><circle cx="8" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/></g></svg><span data-t="shuffle">Random teams</span></button>
   <button class="reset" id="resetScores" data-t="reset">Reset the odometers</button>
 
   <p class="hint" id="installHint" data-t="install"></p>
@@ -372,7 +375,7 @@ function detectLang(){
 }
 let lang=detectLang();
 const STR={
-en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',ridersNote:'Tap a tag to choose who goes first.',seat:i=>'Rider '+['one','two','three','four','five','six','seven','eight'][i],tap:'tap to rename',addRider:'Add rider',rmRider:n=>`Remove ${n}`,upA:n=>`${n} goes first`,wears:'Wears it',all:'EVERYONE',solo:'Every rider',teamsB:'Teams',teamsNote:'Tap a team chip to switch sides. Tap a tag to choose who goes first.',teams4:'Teams need at least 4 riders.',teamN:t=>'Team '+['Orange','Blue'][t],teamS:t=>['Orange','Blue'][t],mates:'their team',waits:'Waits',quiet:'The other team keeps quiet.',noTeams:'Uneven teams',noTeamsS:'Each team needs at least 2 riders',switchT:n=>`Switch ${n} to the other team`,reset:'Reset the odometers',
+en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Riders',ridersNote:'Tap a tag to choose who goes first.',seat:i=>'Rider '+['one','two','three','four','five','six','seven','eight'][i],tap:'tap to rename',addRider:'Add rider',rmRider:n=>`Remove ${n}`,upA:n=>`${n} goes first`,wears:'Wears it',all:'EVERYONE',solo:'Every rider',teamsB:'Teams',teamsNote:'Tap a team chip to switch sides. Tap a tag to choose who goes first.',teams4:'Teams need at least 4 riders.',shuffle:'Random teams',shuffled:'Teams drawn\n',teamN:t=>'Team '+['Orange','Blue'][t],teamS:t=>['Orange','Blue'][t],mates:'their team',waits:'Waits',quiet:'The other team keeps quiet.',noTeams:'Uneven teams',noTeamsS:'Each team needs at least 2 riders',switchT:n=>`Switch ${n} to the other team`,reset:'Reset the odometers',
   holds:'Who holds the phone',passT:'Passenger',passD:'Reads and gives clues. Everyone else guesses, driver included.',foreT:'Forehead',foreD:'The classic: one rider wears it, the rest shout clues.',
   route:'Pick your route',mix:'Pick one or several.',st1:'Riders',st2:'The phone',st3:'Route',nextStep:'Next',nextS:['','Who holds the phone?','Pick your route'],length:'Round length',secs:'Seconds per round.',dash:'Dashboard',sound:'Sound',voice:'Voice',buzz:'Buzz',flip:'Flip tilt',
   dashNote:'Sound beeps on every answer and the last five seconds. Voice says “Go” and reads out the score, so the driver never has to look. Buzz vibrates on Android.',
@@ -390,7 +393,7 @@ en:{exit:'EXIT 1',tagline:'The guessing game for the passenger seat',riders:'Rid
   readyFore:(w,c)=>`<h3><span class="hl">${w}</span> wears the phone</h3><p>${c?`<span class="hl">${c}</span> gives the clues.`:'Everyone else shouts clues.'}</p><p>Tilt down when you get it · up to pass</p>`,
   count:['Ready','Set','Go!'],sayGo:'Go!',sayEnd:n=>`Time! ${n} ${n===1?'word':'words'}.`,voiceLang:'en-US',locale:'en-US',
   round:'ROUND',clues:'CLUES',guesses:'GUESSES',guessesP:'GUESSES',words:'WORDS',pointsTo:(n,q)=>`${n===1?'POINT':'POINTS'} TO ${q}`,buzzer:'on screen at the buzzer',none:'NO WORDS THIS ROUND',next:'Next round'},
-es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',ridersNote:'Toca una etiqueta para elegir quién empieza.',seat:i=>'Asiento '+['uno','dos','tres','cuatro','cinco','seis','siete','ocho'][i],tap:'toca para cambiar',addRider:'Agregar jugador',rmRider:n=>`Quitar a ${n}`,upA:n=>`Empieza ${n}`,wears:'En la frente',all:'TODOS',solo:'Cada quien',teamsB:'Equipos',teamsNote:'Toca la etiqueta de equipo para cambiar de lado. Toca la otra para elegir quién empieza.',teams4:'Para jugar en equipos se necesitan al menos 4 jugadores.',teamN:t=>'Equipo '+['Naranja','Azul'][t],teamS:t=>['Naranja','Azul'][t],mates:'su equipo',waits:'Espera',quiet:'El otro equipo, calladito.',noTeams:'Equipos disparejos',noTeamsS:'Cada equipo necesita al menos 2 jugadores',switchT:n=>`Cambiar a ${n} de equipo`,reset:'Reiniciar los odómetros',
+es:{exit:'SALIDA 1',tagline:'El juego de adivinanzas para el copiloto',riders:'Jugadores',ridersNote:'Toca una etiqueta para elegir quién empieza.',seat:i=>'Asiento '+['uno','dos','tres','cuatro','cinco','seis','siete','ocho'][i],tap:'toca para cambiar',addRider:'Agregar jugador',rmRider:n=>`Quitar a ${n}`,upA:n=>`Empieza ${n}`,wears:'En la frente',all:'TODOS',solo:'Cada quien',teamsB:'Equipos',teamsNote:'Toca la etiqueta de equipo para cambiar de lado. Toca la otra para elegir quién empieza.',teams4:'Para jugar en equipos se necesitan al menos 4 jugadores.',shuffle:'Equipos al azar',shuffled:'Equipos sorteados\n',teamN:t=>'Equipo '+['Naranja','Azul'][t],teamS:t=>['Naranja','Azul'][t],mates:'su equipo',waits:'Espera',quiet:'El otro equipo, calladito.',noTeams:'Equipos disparejos',noTeamsS:'Cada equipo necesita al menos 2 jugadores',switchT:n=>`Cambiar a ${n} de equipo`,reset:'Reiniciar los odómetros',
   holds:'¿Quién lleva el cel?',passT:'Copiloto',passD:'Lee y da pistas. Los demás adivinan, incluso quien maneja.',foreT:'Frente',foreD:'El clásico: uno se lo pone en la frente y los demás gritan pistas.',
   route:'Elige tu ruta',mix:'Uno o varios.',st1:'Jugadores',st2:'El cel',st3:'Ruta',nextStep:'Siguiente',nextS:['','¿Quién lleva el cel?','Elige tu ruta'],length:'Duración',secs:'Segundos por ronda.',dash:'Tablero',sound:'Sonido',voice:'Voz',buzz:'Vibrar',flip:'Invertir',
   dashNote:'Sonido: pitidos en cada respuesta y en los últimos cinco segundos. Voz: dice “¡Ya!” y lee el puntaje, para que quien maneja nunca tenga que mirar. Vibrar funciona en Android.',
@@ -475,7 +478,7 @@ function renderRiders(){
   document.querySelectorAll('#teamsw button').forEach(b=>{b.setAttribute('aria-pressed',(b.dataset.tm==='1')===tm);if(b.dataset.tm==='1')b.disabled=S.p.length<4});
   $('teamsw').querySelector('[data-tm="1"]').title=S.p.length<4?T.teams4:'';
   $('ridersNote').textContent=tm?T.teamsNote:S.p.length<4&&S.teams?T.teams4:T.ridersNote;
-  $('tboard').style.display=tm?'':'none';
+  $('tboard').style.display=$('shuffleTeams').style.display=tm?'':'none';
   $('tboard').innerHTML=tm?[0,1].map(t=>`<div class="tb sg ${TC[t]}">${esc(T.teamN(t))}<div class="odo">${odo(S.ts[t]||0)}</div></div>`).join(''):'';
   $('riders').innerHTML=S.p.map((p,i)=>`<div class="rider">${multi()?`<button class="rm" data-rm="${i}" aria-label="${esc(T.rmRider(nm(i)))}">×</button>`:''}<label class="plate"><span class="st">${T.seat(i)}</span><input data-i="${i}" maxlength="10" autocomplete="off" aria-label="${T.seat(i)}" placeholder="${esc(T.defName(i+1))}" value="${esc(p.n)}"><span class="tg">${T.tap}</span></label><button class="role" data-up="${i}"></button>${tm?`<button class="tchip sg ${TC[p.t]}" data-tt="${i}" aria-label="${esc(T.switchT(nm(i)))}">${esc(T.teamS(p.t))}</button>`:`<div class="odo">${odo(p.s)}</div>`}</div>`).join('')
     +(S.p.length<MAXP?`<div class="rider"><button class="plate add" id="addRider"><b>+</b>${T.addRider}</button></div>`:'');
@@ -511,6 +514,11 @@ $('riders').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tt!=null){const p=S.p[+b.dataset.tt];p.t=1-p.t;save();renderRiders();roles();return}
   if(b.dataset.up!=null){const i=+b.dataset.up;S.turn=i;if(teamsOn()){S.tt=S.p[i].t;S.tu[S.tt]=i}save();roles()}};
 $('teamsw').onclick=e=>{const b=e.target.closest('[data-tm]');if(!b||b.disabled)return;S.teams=b.dataset.tm==='1';save();renderRiders();roles()};
+/* random teams: an even split (the extra rider lands on either side), never the same split as now */
+$('shuffleTeams').onclick=()=>{if(!teamsOn())return;const key=()=>team(S.p[0].t).join();const was=key();
+  for(let k=0;k<30;k++){const o=Math.random()<.5?0:1;shuffle(S.p.map((_,i)=>i)).forEach((i,j)=>S.p[i].t=(j+o)%2);if(key()!==was)break}
+  S.tt=Math.random()<.5?0:1;S.tu=[team(0)[0],team(1)[0]].map(m=>m??0);
+  save();renderRiders();roles();const T=L();toast(T.shuffled+[0,1].map(t=>T.teamS(t)+': '+team(t).map(nm).join(', ')).join('\n'))};
 $('resetScores').onclick=()=>{if(S.p.some(p=>p.s)||S.ts.some(Boolean)){const old=teamsOn()?S.ts.slice():S.p.map(p=>p.s);S.p.forEach(p=>p.s=0);S.ts=[0,0];S.rounds=0;save();renderHome();toast(L().resetT(old.join('–')))}};
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();renderHome();clearTimeout(setStep.h);setStep.h=setTimeout(()=>{if(step===2)setStep(3)},350)});
 $('steps').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setStep(+b.dataset.s)};
