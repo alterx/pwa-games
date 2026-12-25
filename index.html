@@ -160,6 +160,8 @@ const STR = {
     sgTag1: "party", sgTag2: "2–8 players", sgTag3: "road trips",
     rounds: n => `${n} ${n === 1 ? "round" : "rounds"} played`,
     seat: i => `Rider ${i}`,
+teams: ["Orange", "Blue"],
+leads: (n, k) => `${n} leads with ${k}`,
   },
   es: {
     locale: "es-419",
@@ -196,6 +198,8 @@ const STR = {
     sgTag1: "fiesta", sgTag2: "2 a 8 jugadores", sgTag3: "viajes en carro",
     rounds: n => `${n} ${n === 1 ? "ronda jugada" : "rondas jugadas"}`,
     seat: i => `Asiento ${i}`,
+teams: ["Naranja", "Azul"],
+leads: (n, k) => `${n} va ganando con ${k}`,
   },
 };
 const T = () => STR[lang];
@@ -270,9 +274,15 @@ function terrariumLines() {
 function shotgunLines() {
   const L = T(), st = readJSON("shotgun.v1");
   if (!st || typeof st !== "object" || !Array.isArray(st.p) || st.p.length < 2) return [];
-  const p = st.p.slice(0, 2).map((x, i) => ({ n: x && x.n ? String(x.n) : L.seat(i + 1), s: num(x && x.s) }));
-  if (!num(st.rounds) && !p[0].s && !p[1].s) return [];
-  return [`<span class="now">${esc(p[0].n)} ${fmt(p[0].s)} – ${fmt(p[1].s)} ${esc(p[1].n)}</span>`,
+  const p = st.p.map((x, i) => ({ n: x && x.n ? String(x.n) : L.seat(i + 1), s: num(x && x.s) }));
+  const ts = Array.isArray(st.ts) ? st.ts.map(num) : [0, 0];
+  const teams = st.teams && p.length >= 4;
+  if (!num(st.rounds) && !p.some(x => x.s) && !(teams && (ts[0] || ts[1]))) return [];
+  const best = p.slice().sort((a, b) => b.s - a.s)[0];
+  const now = teams ? `${L.teams[0]} ${fmt(ts[0])} – ${fmt(ts[1])} ${L.teams[1]}`
+    : p.length === 2 ? `${esc(p[0].n)} ${fmt(p[0].s)} – ${fmt(p[1].s)} ${esc(p[1].n)}`
+    : best.s ? esc(L.leads(best.n, fmt(best.s))) : "";
+  return [now && `<span class="now">${now}</span>`,
     num(st.rounds) ? `<span class="rec">${L.rounds(num(st.rounds))}</span>` : ""].filter(Boolean);
 }
 function show(id, lines) {

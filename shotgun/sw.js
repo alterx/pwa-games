@@ -1,6 +1,6 @@
 // Lives at /pwa-games/shotgun/, so its scope is this game only. It shares the origin's
 // cache storage with the shelf and the other games, so it only ever deletes its own caches.
-const V='shotgun-v8';
+const V='shotgun-v9';
 const SHELL=['./','index.html','words.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('shotgun-')&&k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
