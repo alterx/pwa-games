@@ -595,7 +595,7 @@ function start(){
   const gs=R.guessers;$('who').style.gridTemplateColumns=`repeat(${gs.length>3?2:1},minmax(0,1fr))`;
   $('who').innerHTML=R.pick?gs.map((i,k)=>`<button class="sg grn" data-by="${i}">${esc(nm(i))}</button>`).join(''):'';
   $('cnt').textContent='0';show('play');say(L().sayGo);buzz(60);nextWord();loop();
-  if(S.mode==='forehead')window.addEventListener('devicemotion',onMotion);
+  if(S.mode==='forehead'){M=null;resetMotion();window.addEventListener('devicemotion',onMotion)}
 }
 function nextWord(){
   if(!R.q.length)R.q=buildQueue().filter(x=>!R.res.some(r=>r.w===x.w));
@@ -635,17 +635,37 @@ function loop(){
   if(R.left<=0)return end();
   requestAnimationFrame(loop);
 }
+/* tilt detection. The raw accelerometer also feels head turns (the phone swings in an arc, pushing
+   along the screen axis) and car bumps, so: smooth the gravity vector, skip samples taken during a jolt,
+   measure pitch as an angle (rolling the phone sideways doesn't change it), require the tilt to be held,
+   and measure from the rider's own neutral pose, learned while they hold still. */
+const TILT={on:48,off:20,hold:90,arm:220,jolt:3.2,k:.22};
+let M=null;
+const resetMotion=()=>{M={g:null,base:M?M.base:0,dir:0,since:0,calm:0,t0:0}};
+const IOS=typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'||/iP(hone|ad|od)/.test(navigator.userAgent);
 function onMotion(e){
-  const g=e.accelerationIncludingGravity;if(!g||g.z==null||!R||R.paused)return;
-  let z=g.z;const ios=typeof DeviceMotionEvent.requestPermission==='function'||/iP(hone|ad|od)/.test(navigator.userAgent);
-  if(ios)z=-z;if(S.flip)z=-z;
-  if(Math.abs(z)<3.5){R.armed=true;return}
-  if(!R.armed)return;
-  if(z<-7){R.armed=false;mark(true)}else if(z>7){R.armed=false;mark(false)}
+  const a=e.accelerationIncludingGravity;if(!a||a.z==null||!R||R.paused)return;if(!M)resetMotion();
+  const now=performance.now(),sz=(IOS?-1:1)*(S.flip?-1:1),v=[+a.x||0,+a.y||0,(+a.z||0)*sz];
+  /* a jolt: total force far from 1 g. Don't learn from it, and break any tilt being held */
+  if(Math.abs(Math.hypot(...v)-9.81)>TILT.jolt){M.since=0;M.calm=0;return}
+  if(!M.g)M.g=v.slice();else for(let i=0;i<3;i++)M.g[i]+=TILT.k*(v[i]-M.g[i]);
+  const ang=Math.atan2(M.g[2],Math.hypot(M.g[0],M.g[1]))*180/Math.PI;
+  /* the first moments of a round (or after a pause) set the neutral pose, if it's anywhere near upright */
+  M.t0=M.t0||now;if(now-M.t0<350&&Math.abs(ang)<35)M.base=ang;
+  const rel=ang-M.base;
+  if(Math.abs(rel)<TILT.off){
+    M.dir=0;M.since=0;M.calm=M.calm||now;
+    if(now-M.calm>=TILT.arm){R.armed=true;if(Math.abs(rel)<8&&Math.abs(ang)<35)M.base+=.003*(ang-M.base)}
+    return}
+  M.calm=0;
+  if(!R.armed||Math.abs(rel)<TILT.on){M.since=0;M.dir=0;return}
+  const d=rel<0?1:-1;
+  if(M.dir!==d){M.dir=d;M.since=now;return}
+  if(now-M.since>=TILT.hold){R.armed=false;M.dir=0;M.since=0;mark(d===1)}
 }
 function pause(){if(!R||!R.live)return;R.paused=true;$('paused').classList.add('on')}
 $('pause').onclick=pause;
-$('resume').onclick=()=>{R.paused=false;R.last=performance.now();R.armed=false;$('paused').classList.remove('on')};
+$('resume').onclick=()=>{R.paused=false;R.last=performance.now();R.armed=false;resetMotion();$('paused').classList.remove('on')};
 $('endNow').onclick=()=>{$('paused').classList.remove('on');end()};
 $('bGot').onclick=()=>mark(true);
 $('who').onclick=e=>{const b=e.target.closest('[data-by]');if(b)mark(true,+b.dataset.by)};$('bPass').onclick=()=>mark(false);
